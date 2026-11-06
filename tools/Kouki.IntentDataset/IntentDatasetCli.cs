@@ -1,5 +1,4 @@
 using System.Globalization;
-using Kouki.Mugura.Registry;
 
 namespace Kouki.IntentDataset;
 
@@ -22,8 +21,8 @@ public static class IntentDatasetCli
     /// <param name="args">Аргументы командной строки.</param>
     /// <param name="stdout">Куда печатать результат.</param>
     /// <param name="stderr">Куда печатать ошибки и предупреждения.</param>
-    /// <param name="phraseBaseDirectory">Каталог для путей <c>PhrasesFile</c>; по умолчанию каталог приложения.</param>
-    public static int Run(string[] args, TextWriter stdout, TextWriter stderr, string? phraseBaseDirectory = null)
+    /// <param name="phrasesDirectory">Каталог файлов фраз; по умолчанию каталог datasets/intents/phrases/.</param>
+    public static int Run(string[] args, TextWriter stdout, TextWriter stderr, string? phrasesDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(stdout);
@@ -45,7 +44,7 @@ public static class IntentDatasetCli
 
         try
         {
-            if (phraseBaseDirectory is not null)
+            if (phrasesDirectory is not null)
             {
                 options = new DatasetOptions
                 {
@@ -55,13 +54,11 @@ public static class IntentDatasetCli
                     CheckOnly = options.CheckOnly,
                     Stats = options.Stats,
                     ClassesFile = options.ClassesFile,
-                    ChatFile = options.ChatFile,
-                    PhraseBaseDirectory = phraseBaseDirectory,
+                    PhrasesDirectory = phrasesDirectory,
                 };
             }
 
-            var registry = new CommandRegistry(new[] { typeof(Kouki.Kagedama.Commands.AddTaskHandler).Assembly });
-            DatasetBuild build = DatasetAssembler.Build(options, registry, stderr);
+            DatasetBuild build = DatasetAssembler.Build(options, stderr);
 
             if (options.CheckOnly)
             {
@@ -105,7 +102,7 @@ public static class IntentDatasetCli
         string? outPath = null;
         string? databasePath = null;
         string? classesFile = null;
-        string? chatFile = null;
+        string? phrasesDirectory = null;
         double journalWeight = DatasetDefaults.JournalWeight;
         bool checkOnly = false;
         bool stats = false;
@@ -135,8 +132,9 @@ public static class IntentDatasetCli
                 case "--classes-file":
                     classesFile = ReadValue(args, ref index);
                     break;
-                case "--chat-file":
-                    chatFile = ReadValue(args, ref index);
+                case "--phrases-dir":
+                case "--phrases-directory":
+                    phrasesDirectory = ReadValue(args, ref index);
                     break;
                 case "--journal-weight":
                     string rawWeight = ReadValue(args, ref index);
@@ -165,8 +163,7 @@ public static class IntentDatasetCli
             CheckOnly = checkOnly,
             Stats = stats,
             ClassesFile = classesFile ?? DatasetDefaults.ClassesFile(),
-            ChatFile = chatFile ?? DatasetDefaults.ChatFile(),
-            PhraseBaseDirectory = DatasetDefaults.PhraseBaseDirectory,
+            PhrasesDirectory = phrasesDirectory ?? DatasetDefaults.PhrasesDirectory(),
         };
         return true;
     }
@@ -270,7 +267,7 @@ public static class IntentDatasetCli
         stdout.WriteLine("  --check                 только проверить вход и вернуть код 0/1");
         stdout.WriteLine("  --stats                 напечатать таблицу по классам");
         stdout.WriteLine("  --classes-file <path>   список классов, по умолчанию datasets/intents/classes.json");
-        stdout.WriteLine("  --chat-file <path>      фразы класса chat, по умолчанию datasets/intents/chat.txt");
+        stdout.WriteLine("  --phrases-dir <path>    каталог файлов фраз, по умолчанию datasets/intents/phrases");
         stdout.WriteLine("  --help                  эта справка");
     }
 }

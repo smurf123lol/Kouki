@@ -279,6 +279,12 @@ def train_and_export(output_dir, dataset_path, classes_path, epochs=3, batch_siz
 
     # Сохраняем vocab.txt и метаданные
     tokenizer.save_vocabulary(output_dir)
+    vocab_path = os.path.join(output_dir, "vocab.txt")
+    if not os.path.exists(vocab_path):
+        vocab = tokenizer.get_vocab()
+        with open(vocab_path, "w", encoding="utf-8") as f:
+            for token, _ in sorted(vocab.items(), key=lambda x: x[1]):
+                f.write(f"{token}\n")
     print(f"Словарь токенизатора сохранен в: {output_dir}")
 
     meta = {
@@ -299,7 +305,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Обучение RuBERT-tiny2 классификатора интентов")
     parser.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR, help="Каталог сохранения ONNX и словаря")
     parser.add_argument("--dataset", default=DEFAULT_DATASET_FILE, help="JSONL, собранный tools/Kouki.IntentDataset")
-    parser.add_argument("--classes-file", default=DEFAULT_CLASSES_FILE, help="Список классов модели")
+    parser.add_argument("--classes", "--classes-file", dest="classes_file", default=DEFAULT_CLASSES_FILE, help="Список классов модели")
     parser.add_argument("--augment", action=argparse.BooleanOptionalAction, default=True, help="Аугментация префиксами/суффиксами (по умолчанию включена)")
     parser.add_argument("--epochs", type=int, default=3, help="Количество эпох")
     parser.add_argument("--batch-size", type=int, default=32, help="Размер батча")

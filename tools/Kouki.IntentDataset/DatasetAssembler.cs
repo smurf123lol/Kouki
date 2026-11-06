@@ -1,19 +1,18 @@
 using System.Text.Json;
-using Kouki.Mugura.Registry;
 using Microsoft.Data.Sqlite;
 
 namespace Kouki.IntentDataset;
 
 /// <summary>
-/// Собирает датасет: фразы команд из файлов + записи журнала разбора. Порядок
-/// детерминированный — классы как в classes.json, внутри класса сначала фразы команды
+/// Собирает датасет: фразы команд из файлов <c>phrases/&lt;class&gt;.txt</c> + записи журнала разбора.
+/// Порядок детерминированный — классы как в classes.json, внутри класса сначала фразы
 /// в порядке файла, затем журнал по возрастанию id.
+///
+/// T106: рефлексия по C#-сборкам убрана — сборщик читает каталог <c>PhrasesDirectory</c>
+/// и файл <c>classes.json</c> напрямую.
 /// </summary>
 public static class DatasetAssembler
 {
-    /// <summary>Метка класса, который не является командой.</summary>
-    public const string ChatLabel = "chat";
-
     /// <summary>Вес одной фразы команды: каждая строка файла весит единицу.</summary>
     public const double CommandPhraseWeight = 1d;
 
@@ -23,37 +22,25 @@ public static class DatasetAssembler
     };
 
     /// <summary>Собирает датасет или бросает <see cref="DatasetException"/> с точным текстом.</summary>
-    public static DatasetBuild Build(DatasetOptions options, CommandRegistry registry, TextWriter diagnostics)
+    public static DatasetBuild Build(DatasetOptions options, TextWriter diagnostics)
     {
         ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
         IReadOnlyList<string> classes = ReadClasses(options.ClassesFile);
 
         var commandPhrases = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-        foreach (CommandEntry entry in OrderedEntries(registry))
+        foreach (string label in classes)
         {
-            if (entry.PhrasesFile is null)
-            {
-                continue;
-            }
-
-            string resolvedPath = Path.Combine(options.PhraseBaseDirectory, entry.PhrasesFile);
+            string fileName = label + ".txt";
+            string resolvedPath = Path.Combine(options.PhrasesDirectory, fileName);
+            string displayPath = $"phrases/{fileName}";
             IReadOnlyList<string> phrases = PhraseFileReader.Read(
                 resolvedPath,
-                entry.PhrasesFile,
-                $"Файл фраз команды '{entry.Name}'");
-            EnsureKnownLabel(entry.Name, classes);
-            commandPhrases[entry.Name] = phrases;
+                displayPath,
+                $"Файл фраз класса '{label}'");
+            commandPhrases[label] = phrases;
         }
-
-        IReadOnlyList<string> chatPhrases = PhraseFileReader.Read(
-            Path.GetFullPath(options.ChatFile),
-            options.ChatFile,
-            $"Файл фраз класса '{ChatLabel}'");
-        EnsureKnownLabel(ChatLabel, classes);
-        commandPhrases[ChatLabel] = chatPhrases;
 
         IReadOnlyList<JournalEntry>? journal = ReadJournal(options.DatabasePath, classes, diagnostics);
 
@@ -147,14 +134,6 @@ public static class DatasetAssembler
         };
     }
 
-    private static IReadOnlyList<CommandEntry> OrderedEntries(CommandRegistry registry)
-    {
-        return registry.Names
-            .OrderBy(static name => name, StringComparer.Ordinal)
-            .Select(name => registry.GetEntry(name)!)
-            .ToArray();
-    }
-
     private static IReadOnlyList<string> ReadClasses(string path)
     {
         if (!File.Exists(path))
@@ -197,14 +176,6 @@ public static class DatasetAssembler
         }
 
         return classes;
-    }
-
-    private static void EnsureKnownLabel(string label, IReadOnlyList<string> classes)
-    {
-        if (!classes.Contains(label, StringComparer.Ordinal))
-        {
-            throw new DatasetException($"Метка '{label}' из журнала/файла не входит в классы модели.");
-        }
     }
 
     private static IReadOnlyList<JournalEntry>? ReadJournal(string? databasePath, IReadOnlyList<string> classes, TextWriter diagnostics)
@@ -264,6 +235,14 @@ public static class DatasetAssembler
         {
             diagnostics.WriteLine($"Предупреждение: база '{dbPath}' не читается ({exception.Message}) — журнал пропущен.");
             return null;
+        }
+    }
+
+    private static void EnsureKnownLabel(string label, IReadOnlyList<string> classes)
+    {
+        if (!classes.Contains(label, StringComparer.Ordinal))
+        {
+            throw new DatasetException($"Метка '{label}' из журнала/файла не входит в классы модели.");
         }
     }
 
