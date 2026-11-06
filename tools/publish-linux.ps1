@@ -3,7 +3,7 @@
 Публикует сервер Kouki для Linux (framework-dependent, с нативными библиотеками).
 
 .DESCRIPTION
-Собирает Kagedama.api под указанный RID и проверяет, что в каталоге оказались
+Собирает Kouki.Kagedama.Api под указанный RID и проверяет, что в каталоге оказались
 нативные библиотеки, статика дашборда и конфигурация. Модели ASR/TTS в пакет
 не входят: они качаются скриптами и лежат отдельно (см. notes-updated\Сервер\Перенос на сервер.md).
 
@@ -36,7 +36,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$project = Join-Path $root 'Kagedama.api\Kagedama.api.csproj'
+$project = Join-Path $root 'Kouki.Kagedama.Api\Kouki.Kagedama.Api.csproj'
 if (-not (Test-Path $project)) { throw "Не найден проект: $project" }
 
 if ([string]::IsNullOrWhiteSpace($Output)) { $Output = Join-Path $root "publish\$Runtime" }
@@ -79,7 +79,7 @@ if ($LASTEXITCODE -ne 0) { throw "публикация бота завершил
 $mcpOutput = Join-Path $Output 'mcp'
 Write-Host "Публикация MCP -> $mcpOutput" -ForegroundColor Cyan
 $mcpArgs = @(
-    'publish', (Join-Path $root 'Kagedama.mcp\Kagedama.mcp.csproj'),
+    'publish', (Join-Path $root 'Kouki.Kagedama.Mcp\Kouki.Kagedama.Mcp.csproj'),
     '-c', 'Release',
     "-p:KoukiEnableSherpa=$speech",
     '-r', $Runtime,
@@ -91,12 +91,12 @@ $mcpArgs = @(
 if ($LASTEXITCODE -ne 0) { throw "публикация MCP завершилась с кодом $LASTEXITCODE" }
 
 $required = @(
-    'Kagedama.api.dll',
+    'Kouki.Kagedama.Api.dll',
     'appsettings.json',
     'wwwroot\app.js',
     'bot\Kouki.Kagedama.Bot.dll',
     'bot\appsettings.json',
-    'mcp\Kagedama.mcp.dll',
+    'mcp\Kouki.Kagedama.Mcp.dll',
     'mcp\appsettings.json'
 )
 
@@ -126,4 +126,4 @@ if ($missing.Count -gt 0) { throw "В публикации не хватает: 
 $files = Get-ChildItem $Output -Recurse -File
 $sizeMb = [math]::Round((($files | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Host ("Готово: {0} файлов, {1} МБ" -f $files.Count, $sizeMb) -ForegroundColor Green
-Write-Host "На сервере: dotnet Kagedama.api.dll --urls http://0.0.0.0:5300" -ForegroundColor DarkGray
+Write-Host "На сервере: dotnet Kouki.Kagedama.Api.dll --urls http://0.0.0.0:5300" -ForegroundColor DarkGray

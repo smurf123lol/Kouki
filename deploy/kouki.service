@@ -23,7 +23,7 @@ Environment=Kouki__RequireAbsolutePaths=true
 Environment=DOTNET_ENVIRONMENT=Production
 EnvironmentFile=/etc/kouki/kouki.env
 
-ExecStart=/usr/bin/dotnet /opt/kouki/app/Kagedama.api.dll
+ExecStart=/usr/bin/dotnet /opt/kouki/app/Kouki.Kagedama.Api.dll
 
 # Сервер сам восстанавливается: падение — это повод перезапуститься, а не сдаться.
 Restart=on-failure

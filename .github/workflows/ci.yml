@@ -56,7 +56,7 @@ jobs:
 
       - name: Publish (проверка, что сервер собирается в пакет)
         run: >
-          dotnet publish Kagedama.api/Kagedama.api.csproj
+          dotnet publish Kouki.Kagedama.Api/Kouki.Kagedama.Api.csproj
           --no-build --configuration Release --output artifacts/api
 
       - name: Артефакты сервера
@@ -168,7 +168,7 @@ jobs:
         run: |
           set -euo pipefail
           sherpa_ort="$(find "$HOME/.nuget/packages/org.k2fsa.sherpa.onnx.runtime.linux-x64" -name libonnxruntime.so -print -quit)"
-          cp -f "$sherpa_ort" Kagedama.api/bin/Release/net10.0/runtimes/linux-x64/native/libonnxruntime.so
+          cp -f "$sherpa_ort" Kouki.Kagedama.Api/bin/Release/net10.0/runtimes/linux-x64/native/libonnxruntime.so
 
       - name: Каталоги прогона
         run: mkdir -p "$RUNNER_TEMP/e2e/audio"
@@ -187,7 +187,7 @@ jobs:
           ASPNETCORE_URLS: http://127.0.0.1:5300
         run: |
           set -euo pipefail
-          nohup dotnet Kagedama.api/bin/Release/net10.0/Kagedama.api.dll > server.log 2>&1 &
+          nohup dotnet Kouki.Kagedama.Api/bin/Release/net10.0/Kouki.Kagedama.Api.dll > server.log 2>&1 &
           echo "SERVER_PID=$!" >> "$GITHUB_ENV"
           disown || true
 

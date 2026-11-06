@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Собирает Kagedama.api с распознаванием речи и запускает сервер.
+    Собирает Kouki.Kagedama.Api с распознаванием речи и запускает сервер.
 
 .DESCRIPTION
     Зачем отдельный скрипт: флаг -p:KoukiEnableSherpa=true нужен и для restore,
@@ -32,8 +32,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path -Parent $PSScriptRoot
-$project = Join-Path $repo 'Kagedama.api\Kagedama.api.csproj'
-$apiDir = Join-Path $repo 'Kagedama.api\bin\Debug\net10.0'
+$project = Join-Path $repo 'Kouki.Kagedama.Api\Kouki.Kagedama.Api.csproj'
+$apiDir = Join-Path $repo 'Kouki.Kagedama.Api\bin\Debug\net10.0'
 $sherpaArg = if ($NoSpeech) { '' } else { '-p:KoukiEnableSherpa=true' }
 
 if (-not $Token) {
@@ -72,4 +72,4 @@ if (-not $NoSpeech) {
 
 Write-Host "запуск: http://0.0.0.0:$Port (токен задан, БД $($env:Kouki__DatabasePath))"
 Set-Location -LiteralPath $apiDir
-& dotnet Kagedama.api.dll --urls "http://0.0.0.0:$Port"
+& dotnet Kouki.Kagedama.Api.dll --urls "http://0.0.0.0:$Port"
