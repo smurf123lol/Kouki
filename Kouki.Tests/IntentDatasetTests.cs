@@ -7,8 +7,8 @@ using Microsoft.Data.Sqlite;
 namespace Kouki.Tests;
 
 /// <summary>
-/// Сборщик датасета T80: фразы команд лежат файлами, датасет собирается из них и журнала,
-/// ошибки входа — с точными текстами из спецификации.
+/// Сборщик датасета T106: фразы команд лежат файлами в datasets/intents/phrases/,
+/// датасет собирается из них и журнала, ошибки входа — с точными текстами из спецификации.
 /// </summary>
 public sealed class IntentDatasetTests
 {
@@ -41,15 +41,14 @@ public sealed class IntentDatasetTests
     {
         string output = AppContext.BaseDirectory;
 
-        foreach (string command in ExpectedPhraseCounts.Keys.Where(static label => label != "chat"))
+        foreach (string label in ExpectedPhraseCounts.Keys)
         {
-            string path = Path.Combine(output, "Phrases", command + ".txt");
+            string path = Path.Combine(output, "datasets", "intents", "phrases", label + ".txt");
             Assert.True(File.Exists(path), $"Нет файла фраз в выводе сборки: {path}");
             Assert.NotEmpty(File.ReadAllLines(path).Where(static line => line.Length > 0 && !line.TrimStart().StartsWith('#')));
         }
 
         Assert.True(File.Exists(Path.Combine(output, "datasets", "intents", "classes.json")));
-        Assert.True(File.Exists(Path.Combine(output, "datasets", "intents", "chat.txt")));
     }
 
     [Fact]
@@ -88,7 +87,7 @@ public sealed class IntentDatasetTests
         int[] classIndexes = records.Select(record => Array.IndexOf(ExpectedClasses, record.Label)).ToArray();
         Assert.Equal(classIndexes.OrderBy(static index => index), classIndexes);
 
-        string[] addTaskPhrases = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Phrases", "add_task.txt"))
+        string[] addTaskPhrases = File.ReadAllLines(Path.Combine(DatasetDefaults.PhrasesDirectory(), "add_task.txt"))
             .Select(static line => line.Trim())
             .Where(static line => line.Length > 0 && !line.StartsWith('#'))
             .ToArray();
@@ -124,14 +123,27 @@ public sealed class IntentDatasetTests
     {
         using var temp = new TempDirectory();
         string phrasesRoot = CopyPhrasesTo(temp.Path);
-        File.Delete(Path.Combine(phrasesRoot, "Phrases", "add_task.txt"));
+        File.Delete(Path.Combine(phrasesRoot, "add_task.txt"));
 
         CliResult result = RunWithPhraseRoot(phrasesRoot, "--out", Path.Combine(temp.Path, "dataset.jsonl"));
 
         Assert.Equal(IntentDatasetCli.ExitInvalid, result.Code);
         Assert.Equal(
-            $"Файл фраз команды 'add_task': 'Phrases/add_task.txt' не найден (ожидался в '{Path.Combine(phrasesRoot, "Phrases", "add_task.txt")}').",
+            $"Файл фраз класса 'add_task': 'phrases/add_task.txt' не найден (ожидался в '{Path.Combine(phrasesRoot, "add_task.txt")}').",
             result.Error.Trim());
+    }
+
+    [Fact]
+    public void Empty_phrase_file_fails_with_exact_message()
+    {
+        using var temp = new TempDirectory();
+        string phrasesRoot = CopyPhrasesTo(temp.Path);
+        File.WriteAllText(Path.Combine(phrasesRoot, "add_task.txt"), "# только комментарий\n");
+
+        CliResult result = RunWithPhraseRoot(phrasesRoot, "--out", Path.Combine(temp.Path, "dataset.jsonl"));
+
+        Assert.Equal(IntentDatasetCli.ExitInvalid, result.Code);
+        Assert.Equal("Файл фраз класса 'add_task': 'phrases/add_task.txt' пуст.", result.Error.Trim());
     }
 
     [Fact]
@@ -139,30 +151,29 @@ public sealed class IntentDatasetTests
     {
         using var temp = new TempDirectory();
         string phrasesRoot = CopyPhrasesTo(temp.Path);
-        File.WriteAllText(Path.Combine(phrasesRoot, "Phrases", "add_task.txt"), new string('я', 201));
+        File.WriteAllText(Path.Combine(phrasesRoot, "add_task.txt"), new string('я', 201));
 
         CliResult result = RunWithPhraseRoot(phrasesRoot, "--out", Path.Combine(temp.Path, "dataset.jsonl"));
 
         Assert.Equal(IntentDatasetCli.ExitInvalid, result.Code);
-        Assert.Equal("Файл фраз команды 'add_task': строка 1: фраза длиннее 200 символов.", result.Error.Trim());
+        Assert.Equal("Файл фраз класса 'add_task': строка 1: фраза длиннее 200 символов.", result.Error.Trim());
     }
 
     [Fact]
     public void Label_outside_classes_fails_with_exact_message()
     {
         using var temp = new TempDirectory();
-        string classesFile = Path.Combine(temp.Path, "classes.json");
-        string[] withoutChat = ExpectedClasses.Where(static label => label != "chat").ToArray();
-        File.WriteAllText(classesFile, JsonSerializer.Serialize(new { classes = withoutChat }));
+        string database = Path.Combine(temp.Path, "kouki.sqlite");
+        CreateJournal(database, (inputText: "тест", intent: "unknown_intent", label: (string?)null));
 
-        CliResult result = Run("--check", "--classes-file", classesFile);
+        CliResult result = Run("--check", "--db", database);
 
         Assert.Equal(IntentDatasetCli.ExitInvalid, result.Code);
-        Assert.Equal("Метка 'chat' из журнала/файла не входит в классы модели.", result.Error.Trim());
+        Assert.Equal("Метка 'unknown_intent' из журнала/файла не входит в классы модели.", result.Error.Trim());
     }
 
     [Fact]
-    public void Check_fails_when_a_class_has_no_phrases()
+    public void Check_fails_when_a_class_has_no_phrase_file()
     {
         using var temp = new TempDirectory();
         string classesFile = Path.Combine(temp.Path, "classes.json");
@@ -171,8 +182,10 @@ public sealed class IntentDatasetTests
 
         CliResult result = Run("--check", "--classes-file", classesFile);
 
-        Assert.Equal(IntentDatasetCli.ExitCheckFailed, result.Code);
-        Assert.Contains("Проверка не пройдена: нет фраз у классов: ghost.", result.Error);
+        Assert.Equal(IntentDatasetCli.ExitInvalid, result.Code);
+        Assert.Equal(
+            $"Файл фраз класса 'ghost': 'phrases/ghost.txt' не найден (ожидался в '{Path.Combine(DatasetDefaults.PhrasesDirectory(), "ghost.txt")}').",
+            result.Error.Trim());
     }
 
     [Fact]
@@ -180,7 +193,7 @@ public sealed class IntentDatasetTests
     {
         using var temp = new TempDirectory();
         string database = Path.Combine(temp.Path, "kouki.sqlite");
-        string phraseFromFile = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Phrases", "add_task.txt"))
+        string phraseFromFile = File.ReadAllLines(Path.Combine(DatasetDefaults.PhrasesDirectory(), "add_task.txt"))
             .Select(static line => line.Trim())
             .First(static line => line.Length > 0 && !line.StartsWith('#'));
         CreateJournal(database,
@@ -243,14 +256,14 @@ public sealed class IntentDatasetTests
     {
         using var temp = new TempDirectory();
         string phrasesRoot = CopyPhrasesTo(temp.Path);
-        string path = Path.Combine(phrasesRoot, "Phrases", "add_task.txt");
+        string path = Path.Combine(phrasesRoot, "add_task.txt");
         byte[] body = Encoding.UTF8.GetBytes("купить хлеб\n");
         File.WriteAllBytes(path, [0xEF, 0xBB, 0xBF, .. body]);
 
         CliResult result = RunWithPhraseRoot(phrasesRoot, "--out", Path.Combine(temp.Path, "dataset.jsonl"));
 
         Assert.Equal(IntentDatasetCli.ExitInvalid, result.Code);
-        Assert.Equal("Файл фраз команды 'add_task': файл должен быть в UTF-8 без BOM.", result.Error.Trim());
+        Assert.Equal("Файл фраз класса 'add_task': файл должен быть в UTF-8 без BOM.", result.Error.Trim());
     }
 
     [Fact]
@@ -258,13 +271,13 @@ public sealed class IntentDatasetTests
     {
         using var temp = new TempDirectory();
         string phrasesRoot = CopyPhrasesTo(temp.Path);
-        string path = Path.Combine(phrasesRoot, "Phrases", "add_task.txt");
+        string path = Path.Combine(phrasesRoot, "add_task.txt");
         File.WriteAllBytes(path, [0xD0, 0xE8, 0xE2, (byte)'\n']);
 
         CliResult result = RunWithPhraseRoot(phrasesRoot, "--out", Path.Combine(temp.Path, "dataset.jsonl"));
 
         Assert.Equal(IntentDatasetCli.ExitInvalid, result.Code);
-        Assert.Equal("Файл фраз команды 'add_task': файл не является корректным UTF-8.", result.Error.Trim());
+        Assert.Equal("Файл фраз класса 'add_task': файл не является корректным UTF-8.", result.Error.Trim());
     }
 
     [Fact]
@@ -272,7 +285,7 @@ public sealed class IntentDatasetTests
     {
         using var temp = new TempDirectory();
         string database = Path.Combine(temp.Path, "kouki.sqlite");
-        string journalPhrase = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Phrases", "list_tasks.txt"))
+        string journalPhrase = File.ReadAllLines(Path.Combine(DatasetDefaults.PhrasesDirectory(), "list_tasks.txt"))
             .Select(static line => line.Trim())
             .First(static line => line.Length > 0 && !line.StartsWith('#'));
         CreateJournal(database, (inputText: journalPhrase, intent: "list_tasks", label: (string?)"add_task"));
@@ -303,15 +316,15 @@ public sealed class IntentDatasetTests
 
     private static string CopyPhrasesTo(string temporaryRoot)
     {
-        string source = Path.Combine(AppContext.BaseDirectory, "Phrases");
-        string target = Path.Combine(temporaryRoot, "Phrases");
+        string source = DatasetDefaults.PhrasesDirectory();
+        string target = Path.Combine(temporaryRoot, "phrases");
         Directory.CreateDirectory(target);
         foreach (string file in Directory.GetFiles(source, "*.txt"))
         {
             File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
         }
 
-        return temporaryRoot;
+        return target;
     }
 
     private static DatasetRecord[] ReadRecords(string path)
@@ -329,7 +342,7 @@ public sealed class IntentDatasetTests
                     root.GetProperty("weight").GetDouble());
             })
             .ToArray();
-    }
+        }
 
     private static string Sha256(string path)
     {

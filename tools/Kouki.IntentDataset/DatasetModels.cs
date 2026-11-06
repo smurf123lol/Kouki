@@ -1,5 +1,3 @@
-using Kouki.Mugura.Registry;
-
 namespace Kouki.IntentDataset;
 
 /// <summary>Параметры сборки датасета.</summary>
@@ -23,11 +21,8 @@ public sealed class DatasetOptions
     /// <summary>Файл со списком классов модели.</summary>
     public string ClassesFile { get; init; } = DatasetDefaults.ClassesFile();
 
-    /// <summary>Файл с фразами класса <c>chat</c> (не команда).</summary>
-    public string ChatFile { get; init; } = DatasetDefaults.ChatFile();
-
-    /// <summary>Каталог, от которого отсчитываются <c>PhrasesFile</c> команд.</summary>
-    public string PhraseBaseDirectory { get; init; } = DatasetDefaults.PhraseBaseDirectory;
+    /// <summary>Каталог, в котором лежат файлы фраз команд (phrases/&lt;class&gt;.txt).</summary>
+    public string PhrasesDirectory { get; init; } = DatasetDefaults.PhrasesDirectory();
 }
 
 /// <summary>Значения по умолчанию, привязанные к каталогу приложения.</summary>
@@ -39,11 +34,8 @@ public static class DatasetDefaults
     /// <summary>Путь к списку классов относительно каталога приложения.</summary>
     public static string ClassesFile() => Path.Combine(AppContext.BaseDirectory, "datasets", "intents", "classes.json");
 
-    /// <summary>Путь к фразам чата относительно каталога приложения.</summary>
-    public static string ChatFile() => Path.Combine(AppContext.BaseDirectory, "datasets", "intents", "chat.txt");
-
-    /// <summary>Каталог приложения: от него отсчитываются пути из <c>PhrasesFile</c>.</summary>
-    public static string PhraseBaseDirectory => AppContext.BaseDirectory;
+    /// <summary>Каталог файлов фраз относительно каталога приложения.</summary>
+    public static string PhrasesDirectory() => Path.Combine(AppContext.BaseDirectory, "datasets", "intents", "phrases");
 }
 
 /// <summary>Запись датасета: одна строка JSONL.</summary>

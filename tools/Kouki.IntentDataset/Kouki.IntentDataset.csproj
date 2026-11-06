@@ -16,17 +16,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Kouki.Kagedama\Kouki.Kagedama.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
     <!--
-      Фразы классов, которые не принадлежат командам, и единый список классов живут
-      в datasets/intents/ репозитория. Сборщик ищет их от каталога приложения,
-      поэтому копируем рядом с исполняемым файлом (Link сохраняет путь datasets/intents).
+      Фразы команд и список классов живут в datasets/intents/ репозитория.
+      Сборщик ищет их от каталога приложения (или текущего каталога),
+      поэтому копируем рядом с исполняемым файлом.
     -->
     <Content Include="..\..\datasets\intents\classes.json" Link="datasets\intents\classes.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\..\datasets\intents\chat.txt" Link="datasets\intents\chat.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\datasets\intents\phrases\*.txt" Link="datasets\intents\phrases\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
