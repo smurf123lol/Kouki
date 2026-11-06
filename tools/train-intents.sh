@@ -103,7 +103,7 @@ fi
 PYTHON_BIN="$VENV_DIR/bin/python"
 if [ ! -x "$PYTHON_BIN" ] && [ "$CHECK_ONLY" -eq 0 ]; then
     echo "Окружение $VENV_DIR не найдено. Запуск setup-train-env.sh..."
-    "$REPO_ROOT/tools/setup-train-env.sh" --venv-dir "$VENV_DIR"
+    bash "$REPO_ROOT/tools/setup-train-env.sh" --venv-dir "$VENV_DIR"
 fi
 
 # 2. Сборка / валидация датасета
