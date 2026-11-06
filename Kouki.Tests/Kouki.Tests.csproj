@@ -19,8 +19,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Kagedama.api\Kagedama.api.csproj" />
-    <ProjectReference Include="..\Kagedama.mcp\Kagedama.mcp.csproj" />
+    <ProjectReference Include="..\Kouki.Kagedama.Api\Kouki.Kagedama.Api.csproj" />
+    <ProjectReference Include="..\Kouki.Kagedama.Mcp\Kouki.Kagedama.Mcp.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Data\Kouki.Kagedama.Data.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama\Kouki.Kagedama.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Bot\Kouki.Kagedama.Bot.csproj" />

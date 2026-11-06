@@ -317,7 +317,7 @@ public sealed class DashboardBehaviorTests
     /// <summary>Исполняет харнесс в node и разбирает его JSON.</summary>
     private static JsonNode RunDashboard()
     {
-        string appJs = Path.Combine(TestPaths.RepoRoot(), "Kagedama.api", "wwwroot", "app.js");
+        string appJs = Path.Combine(TestPaths.RepoRoot(), "Kouki.Kagedama.Api", "wwwroot", "app.js");
         Assert.True(File.Exists(appJs), $"нет файла дашборда: {appJs}");
 
         string directory = Path.Combine(Path.GetTempPath(), "kouki-dashboard-" + Guid.NewGuid().ToString("N"));
