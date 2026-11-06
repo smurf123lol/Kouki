@@ -21,7 +21,7 @@ Kouki.Yasabi           — понимание фразы: правила, жур
 Kouki.Kagedama.Contracts — интерфейсы данных (без зависимостей вообще)
 Kouki.Kagedama.Data    — SQLite: задачи, журнал, действия, состояние
 Kouki.Kagedama         — прикладной слой: приём фразы, команды задач, аудит, единица работы
-Kagedama.api / .mcp / Kouki.Kagedama.Bot — хосты
+Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты
 ```
 
 Правила: `Contracts` не ссылается ни на что; `Data` и `Yasabi` ссылаются на `Contracts`;
@@ -112,8 +112,8 @@ Kagedama.api / .mcp / Kouki.Kagedama.Bot — хосты
 | новая команда | в проект-потребитель: здесь `Kouki.Kagedama/Commands/*`, тест рядом (`Kouki.Tests`); в чужом продукте — его собственный проект, `Kouki.Mugura` не трогаем |
 | новый тип декоратора роутера (удалённый, с контекстами) | наследник `DelegatingRouter` в проекте-потребителе, не правка `StaticRouter` |
 | новый источник (телеграм, панель…) | `TaskSources` + валидация на границе |
-| новый HTTP-эндпоинт | `Kagedama.api/Api/ApiEndpoints.cs` + DTO в `ApiContracts.cs` |
-| новый MCP-инструмент | `Kagedama.mcp/KoukiMcpTools.cs` + дескриптор в `Tools` |
+| новый HTTP-эндпоинт | `Kouki.Kagedama.Api/Api/ApiEndpoints.cs` + DTO в `ApiContracts.cs` |
+| новый MCP-инструмент | `Kouki.Kagedama.Mcp/KoukiMcpTools.cs` + дескриптор в `Tools` |
 | правило классификации | `Kouki.Yasabi/RuleIntentClassifier.cs` (`DefaultRules`) |
 | конфигурация | `KoukiServerOptions` (+ `appsettings.json`), секция `Kouki` одна на все хосты |
 | схема БД | `Kouki.Kagedama.Data/DatabaseInitializer.cs` (схема идемпотентна) |
@@ -137,7 +137,7 @@ dotnet build   Kouki.slnx --no-restore -m:1 -nodeReuse:false     # 0 ошибо�
 - **Добавил новый файл тестов — пересобери раннер** (`dotnet build _scratch\testrun\testrun.csproj`):
   он держит свою копию `Kouki.Tests.dll`, и без пересбора новые тесты молча не попадут в прогон.
 - **Распознавание речи** включается флагом и требует его и на restore, и на build:
-  `dotnet restore Kagedama.api\Kagedama.api.csproj -p:KoukiEnableSherpa=true -m:1 -nodeReuse:false`,
+  `dotnet restore Kouki.Kagedama.Api\Kouki.Kagedama.Api.csproj -p:KoukiEnableSherpa=true -m:1 -nodeReuse:false`,
   затем `dotnet build … --no-restore -p:KoukiEnableSherpa=true -m:1 -nodeReuse:false`.
   Готовая команда — `tools\run-server.ps1` (собирает с флагом и поднимает сервер).
 - **Модели** (`models\asr`, `models\tts`) не коммитятся, качаются
@@ -334,8 +334,8 @@ cd ../_scratch/wt/kouki-t50-backup-timer && dotnet test Kouki.Tests/Kouki.Tests.
   `deploy/deploy-code.sh` раскладывает артефакт в `/opt/kouki/{app,app/bot,mcp}` и
   перезапускает сервисы через `kouki-admin`. Сначала `--dry-run`: он печатает число
   удаляемых файлов в API-каталоге (удаления в `bot/` и `mcp/` видны в itemize) и
-  отказывается работать, если не совпали маркеры каталогов (`Kagedama.api.dll`,
-  `Kagedama.mcp.dll`), форма деплоя (self-contained, нативки sherpa) или вложенность путей.
+  отказывается работать, если не совпали маркеры каталогов (`Kouki.Kagedama.Api.dll`,
+  `Kouki.Kagedama.Mcp.dll`), форма деплоя (self-contained, нативки sherpa) или вложенность путей.
   Перед заменой файлов скрипт делает копию в `<каталог>.prev` и возвращается на неё, если
   сервис не поднялся или смоук провалился; форма деплоя должна совпадать с продом — в проде
   self-contained (пакета `aspnetcore-runtime` для Ubuntu 26.04 может не быть), и

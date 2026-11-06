@@ -15,7 +15,7 @@ export const inject = ["tools"];
 
 export const Config = z.object({
   mcpCommand: z.string().default("dotnet").description("Исполняемый файл MCP-сервера (обычно dotnet)."),
-  mcpArgs: z.array(z.string()).default([]).description("Аргументы запуска, включая путь к Kagedama.mcp.dll."),
+  mcpArgs: z.array(z.string()).default([]).description("Аргументы запуска, включая путь к Kouki.Kagedama.Mcp.dll."),
   databasePath: z.string().default("").description("Путь к kouki.sqlite; пусто — значение сервера по умолчанию."),
   cwd: z.string().default("").description("Рабочий каталог процесса MCP-сервера."),
   requestTimeoutMs: z.number().default(30000).description("Сколько ждать ответа MCP, миллисекунды."),
@@ -53,7 +53,7 @@ export function apply(ctx, config) {
         .catch((error) => {
           handshake = null;
           throw new Error(
-            `Kouki MCP не поднялся. Проверьте mcpArgs (путь к Kagedama.mcp.dll). ${error.message}`,
+            `Kouki MCP не поднялся. Проверьте mcpArgs (путь к Kouki.Kagedama.Mcp.dll). ${error.message}`,
           );
         });
     }

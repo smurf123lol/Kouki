@@ -47,7 +47,7 @@ printf 'Сгенерировано командой bash Kouki/tools/filemap.sh.
 emit() {
     local repo="$1" title="$2"
     local dir="$WORKSPACE/$repo"
-    [ -d "$dir/.git" ] || die "нет репозитория $dir"
+    [ -e "$dir/.git" ] || die "нет репозитория $dir"
     printf '## %s\n\n```\n' "$title"
     git -C "$dir" ls-files | LC_ALL=C sort
     printf '```\n\n'

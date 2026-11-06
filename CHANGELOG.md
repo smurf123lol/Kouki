@@ -12,7 +12,7 @@
 - Приём фразы (`TaskIntakeService`): классификация → команда → запись; транзакции через
   `IUnitOfWork`, один создатель задачи (`TaskFactory`), единые `TaskSources`/`TaskStatuses`.
 - `Kouki.Yasabi` — правила интентов, журнал вердиктов, маршрут «интент → команда».
-- `Kagedama.api` — HTTP API (`/api/intake`, `/api/tasks`, `/api/actions`, `/api/classifications`,
+- `Kouki.Kagedama.Api` — HTTP API (`/api/intake`, `/api/tasks`, `/api/actions`, `/api/classifications`,
   `/api/context`), SQLite, bearer-токен (fail-closed), дашборд.
 
 ### M2. Telegram-бот
@@ -21,7 +21,7 @@
 
 ### M3. MCP и плагин DSH
 
-- `Kagedama.mcp` — MCP-сервер (stdio): инструменты `kouki_*` для задач, журналов и контекста.
+- `Kouki.Kagedama.Mcp` — MCP-сервер (stdio): инструменты `kouki_*` для задач, журналов и контекста.
 - `dsh-kouki` — плагин DeepSeek Harness: MCP-клиент, ленивое подключение, инструменты в чате.
 
 ### M4. Голос и станция
@@ -51,4 +51,4 @@
 
 ## 0.1 — исходный каркас (01.10.2026)
 
-- `Kouki.Mugura`, `Shimi`, `Ubusuna` и шаблоны `Kagedama.api`/`Kagedama.vs`.
+- `Kouki.Mugura`, `Shimi`, `Ubusuna` и шаблоны `Kouki.Kagedama.Api`/`Kagedama.vs`.

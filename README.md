@@ -18,8 +18,8 @@
 | `Kouki.Kagedama` | Прикладной слой: `TaskIntakeService`, `IntakeOptions`, команды `list_tasks` / `complete_task`. Живёт вне транспортов. |
 | `Kouki.Kagedama.Contracts` | Интерфейсы слоя данных без зависимостей: `ITaskStore`, `IActionLog`, `IClassificationJournal` и их записи. |
 | `Kouki.Kagedama.Data` | SQLite-хранилище: `SqliteTaskStore`, `SqliteClassificationJournal`, `SqliteActionLog`, `SqliteStateStore`, `DatabaseInitializer`. |
-| `Kagedama.api` | HTTP-хост `Kouki.Kagedama.Api`: приём задач, задачи, журнал, bearer-токен. |
-| `Kagedama.mcp` | MCP-сервер stdio: семь инструментов `kouki_*` для агента DeepSeek Harness. |
+| `Kouki.Kagedama.Api` | HTTP-хост: приём задач, задачи, журнал, bearer-токен. |
+| `Kouki.Kagedama.Mcp` | MCP-сервер stdio: семь инструментов `kouki_*` для агента DeepSeek Harness. |
 | `Kouki.Kagedama.Bot` | Telegram-бот: длинный опрос Bot API, отправка фраз в приём, ответ в чат. |
 | `dsh-kouki/` | Плагин DeepSeek Harness (JS, без внешних зависимостей): MCP-клиент и те же инструменты. |
 | `Kouki.Tests` | xUnit-тесты ядра, роутера, адаптеров, «Ясаби», сервера и бота. |
@@ -58,12 +58,12 @@ var result = await router.RouteAsync("ping", null, context);
 
 ## Сервер задач (M1)
 
-`Kagedama.api` принимает фразы с телефона, станции или дашборда, понимает интент через
+`Kouki.Kagedama.Api` принимает фразы с телефона, станции или дашборда, понимает интент через
 «Ясаби» и отдаёт команду диспатчеру; в SQLite `kouki.sqlite` пишутся задачи (только `add_task`
 и фразы «на разбор»), журнал распознавания и журнал действий.
 
 ```bash
-dotnet run --project Kagedama.api            # http://localhost:5000
+dotnet run --project Kouki.Kagedama.Api            # http://localhost:5000
 curl -X POST http://localhost:5000/api/intake \
      -H "Content-Type: application/json" \
      -d '{"text":"запиши задачу купить хлеб","source":"telegram"}'
@@ -134,15 +134,15 @@ dotnet run -- --bot-token=123:ABC --server-url=http://127.0.0.1:5199
 
 ## MCP и плагин `dsh-kouki` (M3)
 
-`Kagedama.mcp` — MCP-сервер поверх stdio (`initialize`, `tools/list`, `tools/call`):
+`Kouki.Kagedama.Mcp` — MCP-сервер поверх stdio (`initialize`, `tools/list`, `tools/call`):
 семь инструментов `kouki_add_task`, `kouki_list_tasks`, `kouki_complete_task`,
 `kouki_unresolved_classifications`, `kouki_label_classification`, `kouki_task_history`,
 `kouki_context`.
 Логи пишутся в stderr, в stdout — только JSON-RPC.
 
 ```bash
-dotnet build Kagedama.mcp/Kagedama.mcp.csproj -m:1 -nodeReuse:false
-dotnet Kagedama.mcp/bin/Debug/net10.0/Kagedama.mcp.dll --database=С:\kouki\kouki.sqlite
+dotnet build Kouki.Kagedama.Mcp/Kouki.Kagedama.Mcp.csproj -m:1 -nodeReuse:false
+dotnet Kouki.Kagedama.Mcp/bin/Debug/net10.0/Kouki.Kagedama.Mcp.dll --database=С:\kouki\kouki.sqlite
 ```
 
 Настройки MCP-хоста читаются в том же порядке, что у HTTP-хоста: аргументы (`--database`,
@@ -162,7 +162,7 @@ dotnet Kagedama.mcp/bin/Debug/net10.0/Kagedama.mcp.dll --database=С:\kouki\kouk
 dsh plugin --profile kouki add E:\путь\к\Kouki\dsh-kouki
 ```
 
-Конфиг плагина: `mcpCommand` (`dotnet`), `mcpArgs` (путь к `Kagedama.mcp.dll`),
+Конфиг плагина: `mcpCommand` (`dotnet`), `mcpArgs` (путь к `Kouki.Kagedama.Mcp.dll`),
 `databasePath`, `cwd`, `requestTimeoutMs`. Тесты клиента: `node dsh-kouki/test/mcp-client.test.mjs`
 (эмулятор транспорта — реальный `spawn` в песочнице запрещён).
 
@@ -201,7 +201,7 @@ var clock2 = context.GetRequiredService<IClock>("в логе");  // падает
 одной строкой — `services.AddKagedamaData(path)` — и регистрирует задачи, оба журнала и состояние.
 ## Дашборд (M5)
 
-`Kagedama.api/wwwroot` — дашборд без сборки и без npm: три файла (`index.html`,
+`Kouki.Kagedama.Api/wwwroot` — дашборд без сборки и без npm: три файла (`index.html`,
 `styles.css`, `app.js`) и SVG-иконка. Внешний вид намеренно не «админка»: тёплая
 бумажно-чернильная палитра, вертикальный корешок с названием, плитки-таблички со
 счётчиками и журнальная вёрстка списка (волосяные линейки, статус в отступе).
@@ -210,7 +210,7 @@ var clock2 = context.GetRequiredService<IClock>("в логе");  // падает
 
 ```bash
 # токен берётся из конфигурации Kouki:Token (или Kouki__Token), по умолчанию пустой = без токена
-dotnet Kagedama.api/bin/Debug/net10.0/Kagedama.api.dll --urls http://127.0.0.1:5199
+dotnet Kouki.Kagedama.Api/bin/Debug/net10.0/Kouki.Kagedama.Api.dll --urls http://127.0.0.1:5199
 # открыть http://127.0.0.1:5199/ и вставить токен в поле «bearer-токен»
 ```
 
@@ -272,7 +272,7 @@ curl -X POST --data-binary "@phrase.wav" \
 ./scripts/fetch-asr-model.ps1                       # whisper-small в models/asr
 dotnet build -p:KoukiEnableSherpa=true              # сборка с распознаванием (restore + build одной командой)
 Kouki__SpeechModelDirectory=models/asr/sherpa-onnx-whisper-small \
-  dotnet Kagedama.api/bin/Debug/net10.0/Kagedama.api.dll --urls http://0.0.0.0:5199
+  dotnet Kouki.Kagedama.Api/bin/Debug/net10.0/Kouki.Kagedama.Api.dll --urls http://0.0.0.0:5199
 ```
 
 Без флага собирается заглушка `UnavailableSpeechTranscriber`: сервер стартует и работает,

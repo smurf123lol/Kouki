@@ -8,7 +8,7 @@
     },
     {
       "src": [
-        { "files": ["Kagedama.api/*.csproj", "Kagedama.mcp/*.csproj"], "src": "../" }
+        { "files": ["Kouki.Kagedama.Api/*.csproj", "Kouki.Kagedama.Mcp/*.csproj"], "src": "../" }
       ],
       "dest": "examples/kagedama/api"
     }

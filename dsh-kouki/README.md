@@ -2,7 +2,7 @@
 
 Плагин DeepSeek Harness: подключает задачи Kouki к агенту через MCP.
 
-Плагин поднимает `Kagedama.mcp` как дочерний процесс и регистрирует пять инструментов,
+Плагин поднимает `Kouki.Kagedama.Mcp` как дочерний процесс и регистрирует пять инструментов,
 которые проксируются в MCP-сервер:
 
 | Инструмент | Что делает |
@@ -20,7 +20,7 @@
 1. Соберите сервер:
 
    ```bash
-   dotnet build ..\Kagedama.mcp\Kagedama.mcp.csproj -m:1 -nodeReuse:false
+   dotnet build ..\Kouki.Kagedama.Mcp\Kouki.Kagedama.Mcp.csproj -m:1 -nodeReuse:false
    ```
 
 2. Поставьте плагин в отдельный профиль (не в `desktop`, чтобы не трогать основную сессию):
@@ -36,11 +36,11 @@
      dsh-kouki:
        mcpCommand: dotnet
        mcpArgs:
-         - E:\путь\к\Kouki\Kagedama.mcp\bin\Debug\net10.0\Kagedama.mcp.dll
+         - E:\путь\к\Kouki\Kouki.Kagedama.Mcp\bin\Debug\net10.0\Kouki.Kagedama.Mcp.dll
          - --database=E:\kouki\kouki.sqlite
    ```
 
-   `databasePath` должен указывать на тот же `kouki.sqlite`, что и `Kagedama.api` —
+   `databasePath` должен указывать на тот же `kouki.sqlite`, что и `Kouki.Kagedama.Api` —
    тогда агент увидит задачи, созданные из Telegram и дашборда.
 
 ## Конфигурация
@@ -48,7 +48,7 @@
 | Ключ | По умолчанию | Смысл |
 |---|---|---|
 | `mcpCommand` | `dotnet` | команда запуска MCP-сервера |
-| `mcpArgs` | `[]` | аргументы; обязателен путь к `Kagedama.mcp.dll` |
+| `mcpArgs` | `[]` | аргументы; обязателен путь к `Kouki.Kagedama.Mcp.dll` |
 | `databasePath` | `""` | если задан, добавляется `--database=<путь>` |
 | `cwd` | `""` | рабочий каталог дочернего процесса |
 | `requestTimeoutMs` | `30000` | таймаут ожидания ответа JSON-RPC |

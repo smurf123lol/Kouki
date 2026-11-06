@@ -3,7 +3,7 @@ using System.Text;
 namespace Kouki.SpeechLab;
 
 /// <summary>
-/// Пишет WAV PCM16 моно 16 кГц — ровно тот формат, который принимает Kagedama.api.
+/// Пишет WAV PCM16 моно 16 кГц — ровно тот формат, который принимает Kouki.Kagedama.Api.
 /// </summary>
 internal static class WavWriter
 {
