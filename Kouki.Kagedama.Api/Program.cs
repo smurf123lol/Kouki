@@ -224,8 +224,8 @@ if (app.Services.GetService<ISpeechTranscriber>() is Kouki.Un.UnavailableSpeechT
     {
         app.Logger.LogWarning(
             "Kouki: распознавание речи не подключено — сервер собран без -p:KoukiEnableSherpa=true. " +
-            "/api/voice будет отвечать 503. Пересборка: dotnet restore Kagedama.api\\Kagedama.api.csproj " +
-            "-p:KoukiEnableSherpa=true && dotnet build Kagedama.api\\Kagedama.api.csproj " +
+            "/api/voice будет отвечать 503. Пересборка: dotnet restore Kouki.Kagedama.Api\\Kouki.Kagedama.Api.csproj " +
+            "-p:KoukiEnableSherpa=true && dotnet build Kouki.Kagedama.Api\\Kouki.Kagedama.Api.csproj " +
             "-p:KoukiEnableSherpa=true --no-restore (или tools/run-server.ps1).");
     }
 }

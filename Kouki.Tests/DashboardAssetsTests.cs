@@ -21,7 +21,7 @@ namespace Kouki.Tests;
 /// </summary>
 public sealed class DashboardAssetsTests
 {
-    private static readonly string WebRoot = Path.Combine(TestPaths.RepoRoot(), "Kagedama.api", "wwwroot");
+    private static readonly string WebRoot = Path.Combine(TestPaths.RepoRoot(), "Kouki.Kagedama.Api", "wwwroot");
 
     [Fact]
     public void Dashboard_files_are_present_and_not_empty()

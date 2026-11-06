@@ -207,7 +207,7 @@ flowchart TD
 
 ```
 Telegram ─┐
-ESP32 ────┤→ Kagedama.api /api/intake ──→ TaskIntakeService.IntakeAsync
+ESP32 ────┤→ Kouki.Kagedama.Api /api/intake ──→ TaskIntakeService.IntakeAsync
 дашборд ──┤                                    │
 агент ────┘ (через Kagedama.mcp → те же классы) ├→ IIntentClassifier (Kouki.Yasabi)
                                                 ├→ CommandRegistry / IRouter (Kouki.Mugura)

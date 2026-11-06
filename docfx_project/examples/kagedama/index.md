@@ -4,7 +4,7 @@
 
 ## Проекты
 
-- [Kagedama.API](api/Kagedama.api) — MCP-сервер для AI-агентов. Принимает JSON-RPC запросы и выполняет команды через `IRouter`.
+- [Kouki.Kagedama.Api](api/Kagedama.api) — MCP-сервер для AI-агентов. Принимает JSON-RPC запросы и выполняет команды через `IRouter`.
 
 ## Как использовать
 

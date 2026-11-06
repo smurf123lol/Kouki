@@ -27,9 +27,9 @@ public sealed class DeployToolingAssetsTests
     {
         var script = PublishLinux();
 
-        Assert.Contains("Kagedama.api/Kagedama.api.csproj", script, StringComparison.Ordinal);
+        Assert.Contains("Kouki.Kagedama.Api/Kouki.Kagedama.Api.csproj", script, StringComparison.Ordinal);
         Assert.Contains("Kouki.Kagedama.Bot/Kouki.Kagedama.Bot.csproj", script, StringComparison.Ordinal);
-        Assert.Contains("Kagedama.mcp/Kagedama.mcp.csproj", script, StringComparison.Ordinal);
+        Assert.Contains("Kouki.Kagedama.Mcp/Kouki.Kagedama.Mcp.csproj", script, StringComparison.Ordinal);
         Assert.Contains("KoukiEnableSherpa", script, StringComparison.Ordinal);
         Assert.Contains("libsherpa-onnx-c-api.so", script, StringComparison.Ordinal);
         Assert.Contains("libonnxruntime.so", script, StringComparison.Ordinal);
@@ -157,8 +157,8 @@ public sealed class DeployToolingAssetsTests
 
         // Заголовок программы — не проверка: каталог MCP обязан иметь свой маркер,
         // иначе --delete доберётся до чужого каталога.
-        Assert.Contains("Kagedama.api.dll", script, StringComparison.Ordinal);
-        Assert.Contains("Kagedama.mcp.dll", script, StringComparison.Ordinal);
+        Assert.Contains("Kouki.Kagedama.Api.dll", script, StringComparison.Ordinal);
+        Assert.Contains("Kouki.Kagedama.Mcp.dll", script, StringComparison.Ordinal);
         Assert.Contains("inside()", script, StringComparison.Ordinal);
         Assert.Contains("каталоги app и mcp пересекаются", script, StringComparison.Ordinal);
         Assert.Contains("лежит внутри", script, StringComparison.Ordinal);
@@ -257,14 +257,14 @@ public sealed class DeployToolingAssetsTests
 
             var first = RunBashWithEnv(TestPaths.Path("tools", "publish-linux.sh"), env, "--output", output);
             Assert.True(first.Rc == 0, $"rc={first.Rc} err={first.Error}");
-            Assert.True(File.Exists(Path.Combine(output, "Kagedama.api.dll")), "артефакт не создан");
+            Assert.True(File.Exists(Path.Combine(output, "Kouki.Kagedama.Api.dll")), "артефакт не создан");
             Assert.True(Directory.Exists(Path.Combine(output, "bot")), "бот не опубликован");
             Assert.True(Directory.Exists(Path.Combine(output, "mcp")), "MCP не опубликован");
 
             var second = RunBashWithEnv(TestPaths.Path("tools", "publish-linux.sh"), env, "--output", output);
             Assert.True(second.Rc == 0, $"rc={second.Rc} err={second.Error}");
             Assert.True(
-                File.Exists(Path.Combine(output + ".prev", "Kagedama.api.dll")),
+                File.Exists(Path.Combine(output + ".prev", "Kouki.Kagedama.Api.dll")),
                 "предыдущий артефакт не сохранён в .prev");
         }
         finally
@@ -294,9 +294,9 @@ public sealed class DeployToolingAssetsTests
                 Path.Combine(tools, "publish-linux.sh"));
             foreach (var project in new[]
                      {
-                         "Kagedama.api/Kagedama.api.csproj",
+                         "Kouki.Kagedama.Api/Kouki.Kagedama.Api.csproj",
                          "Kouki.Kagedama.Bot/Kouki.Kagedama.Bot.csproj",
-                         "Kagedama.mcp/Kagedama.mcp.csproj",
+                         "Kouki.Kagedama.Mcp/Kouki.Kagedama.Mcp.csproj",
                      })
             {
                 string path = Path.Combine(root, project);
@@ -318,7 +318,7 @@ public sealed class DeployToolingAssetsTests
 
             Assert.True(result.Rc == 0, $"rc={result.Rc} err={result.Error}");
             Assert.True(
-                File.Exists(Path.Combine(root, "publish", "linux-x64", "Kagedama.api.dll")),
+                File.Exists(Path.Combine(root, "publish", "linux-x64", "Kouki.Kagedama.Api.dll")),
                 "дефолтный publish/linux-x64 не создан");
         }
         finally
@@ -410,7 +410,7 @@ public sealed class DeployToolingAssetsTests
             Assert.Equal(1, result.Rc);
             Assert.Contains("rsync API завершился с ошибкой", result.Error, StringComparison.Ordinal);
             Assert.Contains("прод возвращён к предыдущему артефакту", result.Error, StringComparison.Ordinal);
-            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kagedama.api.dll")));
+            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll")));
         }
         finally
         {
@@ -435,7 +435,7 @@ public sealed class DeployToolingAssetsTests
         {
             CreateDeployShape(artifact, app, mcp, stub);
             // Цель MCP без маркера: --delete в ней снёс бы чужой каталог.
-            File.Delete(Path.Combine(mcp, "Kagedama.mcp.dll"));
+            File.Delete(Path.Combine(mcp, "Kouki.Kagedama.Mcp.dll"));
             File.WriteAllText(Path.Combine(mcp, "stranger.dll"), "NOT-MCP");
 
             var env = new Dictionary<string, string>
@@ -447,8 +447,8 @@ public sealed class DeployToolingAssetsTests
                 "--from", artifact, "--app-dir", app, "--mcp-dir", mcp);
 
             Assert.Equal(1, result.Rc);
-            Assert.Contains("не похож на MCP-сервер (нет Kagedama.mcp.dll)", result.Error, StringComparison.Ordinal);
-            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kagedama.api.dll")));
+            Assert.Contains("не похож на MCP-сервер (нет Kouki.Kagedama.Mcp.dll)", result.Error, StringComparison.Ordinal);
+            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll")));
             Assert.False(Directory.Exists(app + ".prev"), "до проверки маркеров копия создаваться не должна");
         }
         finally
@@ -476,7 +476,7 @@ public sealed class DeployToolingAssetsTests
         {
             CreateDeployShape(artifact, app, mcp, stub);
             // Цель без маркера, но с рантаймом — на первый взгляд «сервер».
-            File.Delete(Path.Combine(app, "Kagedama.api.dll"));
+            File.Delete(Path.Combine(app, "Kouki.Kagedama.Api.dll"));
             File.WriteAllText(Path.Combine(app, "stranger.dll"), "NOT-OURS");
 
             var env = new Dictionary<string, string>
@@ -488,7 +488,7 @@ public sealed class DeployToolingAssetsTests
                 "--from", artifact, "--app-dir", app, "--mcp-dir", mcp);
 
             Assert.Equal(1, result.Rc);
-            Assert.Contains("не похож на установленный сервер (нет Kagedama.api.dll)", result.Error, StringComparison.Ordinal);
+            Assert.Contains("не похож на установленный сервер (нет Kouki.Kagedama.Api.dll)", result.Error, StringComparison.Ordinal);
             Assert.Equal("NOT-OURS", File.ReadAllText(Path.Combine(app, "stranger.dll")));
             Assert.False(Directory.Exists(app + ".prev"), "до проверки маркеров копия создаваться не должна");
         }
@@ -499,12 +499,12 @@ public sealed class DeployToolingAssetsTests
     }
 
     [Theory]
-    [InlineData("Kagedama.api.dll")]
+    [InlineData("Kouki.Kagedama.Api.dll")]
     [InlineData("appsettings.json")]
     [InlineData("wwwroot/app.js")]
     [InlineData("bot/Kouki.Kagedama.Bot.dll")]
     [InlineData("bot/appsettings.json")]
-    [InlineData("mcp/Kagedama.mcp.dll")]
+    [InlineData("mcp/Kouki.Kagedama.Mcp.dll")]
     [InlineData("mcp/appsettings.json")]
     public void Deploy_refuses_an_artifact_missing_any_required_file(string missing)
     {
@@ -535,8 +535,8 @@ public sealed class DeployToolingAssetsTests
 
             Assert.Equal(1, result.Rc);
             Assert.Contains($"в артефакте нет {missing}", result.Error, StringComparison.Ordinal);
-            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kagedama.api.dll")));
-            Assert.Equal("OLD-MCP", File.ReadAllText(Path.Combine(mcp, "Kagedama.mcp.dll")));
+            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll")));
+            Assert.Equal("OLD-MCP", File.ReadAllText(Path.Combine(mcp, "Kouki.Kagedama.Mcp.dll")));
         }
         finally
         {
@@ -575,7 +575,7 @@ public sealed class DeployToolingAssetsTests
             Assert.Equal(1, result.Rc);
             Assert.Contains("framework-dependent сборка, а в артефакте — self-contained", result.Error, StringComparison.Ordinal);
             Assert.False(File.Exists(Path.Combine(app, "libcoreclr.so")), "рантайм не должен появиться в framework-dependent проде");
-            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kagedama.api.dll")));
+            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll")));
         }
         finally
         {
@@ -648,7 +648,7 @@ public sealed class DeployToolingAssetsTests
 
             Assert.Equal(1, result.Rc);
             Assert.Contains("форма MCP не совпадает", result.Error, StringComparison.Ordinal);
-            Assert.Equal("OLD-MCP", File.ReadAllText(Path.Combine(mcp, "Kagedama.mcp.dll")));
+            Assert.Equal("OLD-MCP", File.ReadAllText(Path.Combine(mcp, "Kouki.Kagedama.Mcp.dll")));
         }
         finally
         {
@@ -675,7 +675,7 @@ public sealed class DeployToolingAssetsTests
             CreateDeployShape(artifact, app, mcp, stub);
             string nested = Path.Combine(app, "mcp");
             Directory.CreateDirectory(nested);
-            File.Move(Path.Combine(mcp, "Kagedama.mcp.dll"), Path.Combine(nested, "Kagedama.mcp.dll"));
+            File.Move(Path.Combine(mcp, "Kouki.Kagedama.Mcp.dll"), Path.Combine(nested, "Kouki.Kagedama.Mcp.dll"));
 
             var env = new Dictionary<string, string>
             {
@@ -687,7 +687,7 @@ public sealed class DeployToolingAssetsTests
 
             Assert.Equal(1, result.Rc);
             Assert.Contains("каталоги app и mcp пересекаются", result.Error, StringComparison.Ordinal);
-            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kagedama.api.dll")));
+            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll")));
         }
         finally
         {
@@ -768,7 +768,7 @@ public sealed class DeployToolingAssetsTests
 
             Assert.Equal(1, result.Rc);
             Assert.Contains("прод возвращён к предыдущему артефакту", result.Error, StringComparison.Ordinal);
-            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kagedama.api.dll")));
+            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll")));
             string log = File.Exists(sudoLog) ? File.ReadAllText(sudoLog) : "";
             Assert.DoesNotContain("restart", log, StringComparison.Ordinal);
         }
@@ -810,7 +810,7 @@ public sealed class DeployToolingAssetsTests
             Assert.Equal(1, result.Rc);
             Assert.Contains("restart-kouki завершился с ошибкой", result.Error, StringComparison.Ordinal);
             Assert.Contains("откат отключён (--no-backup): прод остался на новом артефакте", result.Error, StringComparison.Ordinal);
-            Assert.Equal("NEW-API-CONTENT", File.ReadAllText(Path.Combine(app, "Kagedama.api.dll")));
+            Assert.Equal("NEW-API-CONTENT", File.ReadAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll")));
         }
         finally
         {
@@ -837,7 +837,7 @@ public sealed class DeployToolingAssetsTests
 
             string output = Path.Combine(root, "out", "linux-x64");
             Directory.CreateDirectory(output);
-            File.WriteAllText(Path.Combine(output, "Kagedama.api.dll"), "OLD-API");
+            File.WriteAllText(Path.Combine(output, "Kouki.Kagedama.Api.dll"), "OLD-API");
 
             var env = new Dictionary<string, string>
             {
@@ -846,7 +846,7 @@ public sealed class DeployToolingAssetsTests
             var result = RunBashWithEnv(TestPaths.Path("tools", "publish-linux.sh"), env, "--output", output);
 
             Assert.Equal(1, result.Rc);
-            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(output, "Kagedama.api.dll")));
+            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(output, "Kouki.Kagedama.Api.dll")));
             Assert.False(Directory.Exists(output + ".prev"), "неудачная сборка не должна трогать .prev");
         }
         finally
@@ -1013,12 +1013,12 @@ public sealed class DeployToolingAssetsTests
                 "--from", artifact, "--app-dir", app, "--mcp-dir", mcp, "--no-restart");
 
             Assert.True(result.Rc == 0, $"rc={result.Rc} err={result.Error}");
-            Assert.Equal("NEW-API-CONTENT", File.ReadAllText(Path.Combine(app, "Kagedama.api.dll")));
+            Assert.Equal("NEW-API-CONTENT", File.ReadAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll")));
             Assert.Equal("NEW-BOT-CONTENT", File.ReadAllText(Path.Combine(app, "bot", "Kouki.Kagedama.Bot.dll")));
-            Assert.Equal("NEW-MCP-CONTENT", File.ReadAllText(Path.Combine(mcp, "Kagedama.mcp.dll")));
+            Assert.Equal("NEW-MCP-CONTENT", File.ReadAllText(Path.Combine(mcp, "Kouki.Kagedama.Mcp.dll")));
             Assert.False(Directory.Exists(Path.Combine(app, "mcp")), "mcp/ попал в API-каталог");
             Assert.False(File.Exists(Path.Combine(app, "appsettings.Development.json")), "dev-настройки скопированы в прод");
-            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app + ".prev", "Kagedama.api.dll")));
+            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app + ".prev", "Kouki.Kagedama.Api.dll")));
         }
         finally
         {
@@ -1068,7 +1068,7 @@ public sealed class DeployToolingAssetsTests
             Assert.Equal(1, result.Rc);
             Assert.Contains("деплой прерван (INT/TERM/HUP)", result.Error, StringComparison.Ordinal);
             Assert.Contains("прод возвращён к предыдущему артефакту", result.Error, StringComparison.Ordinal);
-            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kagedama.api.dll")));
+            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll")));
         }
         finally
         {
@@ -1108,7 +1108,7 @@ public sealed class DeployToolingAssetsTests
             Assert.Equal(1, result.Rc);
             Assert.Contains("нет sudo -n kouki-admin status", result.Error, StringComparison.Ordinal);
             Assert.False(Directory.Exists(app + ".prev"), "проверка sudo должна идти до копии");
-            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kagedama.api.dll")));
+            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll")));
         }
         finally
         {
@@ -1159,20 +1159,20 @@ public sealed class DeployToolingAssetsTests
             Directory.CreateDirectory(dir);
         }
 
-        File.WriteAllText(Path.Combine(artifact, "Kagedama.api.dll"), "NEW-API-CONTENT");
+        File.WriteAllText(Path.Combine(artifact, "Kouki.Kagedama.Api.dll"), "NEW-API-CONTENT");
         File.WriteAllText(Path.Combine(artifact, "appsettings.json"), "{}");
         File.WriteAllText(Path.Combine(artifact, "wwwroot", "app.js"), "x");
         File.WriteAllText(Path.Combine(artifact, "bot", "Kouki.Kagedama.Bot.dll"), "NEW-BOT-CONTENT");
         File.WriteAllText(Path.Combine(artifact, "bot", "appsettings.json"), "{}");
-        File.WriteAllText(Path.Combine(artifact, "mcp", "Kagedama.mcp.dll"), "NEW-MCP-CONTENT");
+        File.WriteAllText(Path.Combine(artifact, "mcp", "Kouki.Kagedama.Mcp.dll"), "NEW-MCP-CONTENT");
         File.WriteAllText(Path.Combine(artifact, "mcp", "appsettings.json"), "{}");
         File.WriteAllText(Path.Combine(artifact, "libcoreclr.so"), "x");
         File.WriteAllText(Path.Combine(artifact, "libsherpa-onnx-c-api.so"), "x");
         File.WriteAllText(Path.Combine(artifact, "libonnxruntime.so"), "x");
-        File.WriteAllText(Path.Combine(app, "Kagedama.api.dll"), "OLD-API");
+        File.WriteAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll"), "OLD-API");
         File.WriteAllText(Path.Combine(app, "libcoreclr.so"), "OLD-RUNTIME");
         File.WriteAllText(Path.Combine(app, "bot", "Kouki.Kagedama.Bot.dll"), "OLD-BOT");
-        File.WriteAllText(Path.Combine(mcp, "Kagedama.mcp.dll"), "OLD-MCP");
+        File.WriteAllText(Path.Combine(mcp, "Kouki.Kagedama.Mcp.dll"), "OLD-MCP");
 
         string sudoPath = Path.Combine(stub, "sudo");
         File.WriteAllText(sudoPath, "#!/usr/bin/env bash\nexit 0\n", new UTF8Encoding(false));
@@ -1227,12 +1227,12 @@ public sealed class DeployToolingAssetsTests
         done
         [ -n "$out" ] || exit 3
         mkdir -p "$out/wwwroot" "$out/bot" "$out/mcp"
-        printf x > "$out/Kagedama.api.dll"
+        printf x > "$out/Kouki.Kagedama.Api.dll"
         printf '{}' > "$out/appsettings.json"
         printf x > "$out/wwwroot/app.js"
         printf x > "$out/bot/Kouki.Kagedama.Bot.dll"
         printf '{}' > "$out/bot/appsettings.json"
-        printf x > "$out/mcp/Kagedama.mcp.dll"
+        printf x > "$out/mcp/Kouki.Kagedama.Mcp.dll"
         printf '{}' > "$out/mcp/appsettings.json"
         printf x > "$out/libonnxruntime.so"
         printf x > "$out/libsherpa-onnx-c-api.so"

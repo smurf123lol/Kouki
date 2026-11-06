@@ -65,7 +65,7 @@ curl -H "Authorization: Bearer $(sudo grep '^Kouki__Token=' /etc/kouki/kouki.env
 | Путь | Что |
 | --- | --- |
 | `/opt/kouki/app` | артефакт публикации API (перезаписывается при обновлении; каталог `bot/` не трогается — обновляется отдельным rsync) |
-| `/opt/kouki/mcp` | MCP-сервер (`Kagedama.mcp`), отдельный каталог: `install.sh` его не копирует |
+| `/opt/kouki/mcp` | MCP-сервер (`Kouki.Kagedama.Mcp`), отдельный каталог: `install.sh` его не копирует |
 | `/etc/kouki/kouki.env` | конфигурация, права `640 root:kouki` |
 | `/var/lib/kouki/db/kouki.sqlite` | база (WAL рядом) |
 | `/var/lib/kouki/audio` | записи, старше `AudioRetentionDays` удаляются |
@@ -165,20 +165,20 @@ GitHub.
 
 ## MCP-сервер (для агента на любой машине)
 
-`Kagedama.mcp` — не служба, а stdio-процесс: его запускает клиент (плагин
+`Kouki.Kagedama.Mcp` — не служба, а stdio-процесс: его запускает клиент (плагин
 `dsh-kouki` в DeepSeek Harness, `claude mcp add`, любой MCP-клиент). В артефакте
 он лежит в подкаталоге `mcp/`, а на сервере ставится **отдельным каталогом**
 `/opt/kouki/mcp` (не внутрь `/opt/kouki/app`: там живёт только бот). Ему нужен
 только доступ к базе:
 
 ```bash
-dotnet /opt/kouki/mcp/Kagedama.mcp.dll --database=/var/lib/kouki/db/kouki.sqlite
+dotnet /opt/kouki/mcp/Kouki.Kagedama.Mcp.dll --database=/var/lib/kouki/db/kouki.sqlite
 ```
 
 Удобнее — через окружение, чтобы плагин не знал пути:
 
 ```bash
-Kouki__DatabasePath=/var/lib/kouki/db/kouki.sqlite dotnet /opt/kouki/mcp/Kagedama.mcp.dll
+Kouki__DatabasePath=/var/lib/kouki/db/kouki.sqlite dotnet /opt/kouki/mcp/Kouki.Kagedama.Mcp.dll
 ```
 
 База общая с сервером (WAL разрешает писать обоим), но `busy_timeout` у MCP —

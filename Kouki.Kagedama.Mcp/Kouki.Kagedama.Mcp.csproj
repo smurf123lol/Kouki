@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Kouki.Kagedama.Mcp</RootNamespace>
-    <AssemblyName>Kagedama.mcp</AssemblyName>
+    <AssemblyName>Kouki.Kagedama.Mcp</AssemblyName>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>

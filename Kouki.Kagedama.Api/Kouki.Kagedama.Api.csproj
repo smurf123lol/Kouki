@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <AssemblyName>Kagedama.api</AssemblyName>
+    <AssemblyName>Kouki.Kagedama.Api</AssemblyName>
     <RootNamespace>Kouki.Kagedama.Api</RootNamespace>
     <Description>HTTP-хост Kouki: приём задач, MCP и дашборд (муси Кагэдама — сосуд для ядра).</Description>
     <IsPackable>false</IsPackable>

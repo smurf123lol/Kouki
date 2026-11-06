@@ -18,7 +18,7 @@ dotnet build   Kouki.slnx --no-restore -m:1 -nodeReuse:false
 
 ```powershell
 # без распознавания речи — быстрый цикл разработки
-dotnet run --project Kagedama.api --urls http://127.0.0.1:5300
+dotnet run --project Kouki.Kagedama.Api --urls http://127.0.0.1:5300
 
 # с распознаванием (sherpa-onnx, model в models\asr) — всё через один скрипт
 $env:KOUKI_TOKEN = 'ваш-токен'; tools\run-server.ps1 -Port 5300
@@ -54,8 +54,8 @@ dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll
 | `Kouki.Kagedama.Contracts` | интерфейсы данных, статусы, приоритеты, источники, исходы |
 | `Kouki.Kagedama.Data` | SQLite: сессия, единица работы, четыре хранилища, схема |
 | `Kouki.Kagedama` | приём фразы, команды задач, аудит действий, сборка DI хостов |
-| `Kagedama.api` | HTTP + дашборд (`wwwroot`) |
-| `Kagedama.mcp` | MCP-сервер по stdio для агентов |
+| `Kouki.Kagedama.Api` | HTTP + дашборд (`wwwroot`) |
+| `Kouki.Kagedama.Mcp` | MCP-сервер по stdio для агентов |
 | `Kouki.Kagedama.Bot` | Telegram-бот |
 | `tools\Kouki.SpeechLab` | синтез/распознавание для проверок без микрофона |
 
@@ -84,7 +84,7 @@ public sealed class CountTasksHandler(ITaskStore store) : ICommandHandler<CountT
 3. Тест рядом с потребителем (здесь — `Kouki.Tests`): хотя бы «команда видна в реестре и
    возвращает ожидаемый JSON».
 4. Если команда меняет состояние — `RequiresConfirmation = true` и реализация `ICommandConfirmation` в хосте.
-5. Если она должна быть доступна агенту — дескриптор в `Kagedama.mcp\KoukiMcpTools.cs`.
+5. Если она должна быть доступна агенту — дескриптор в `Kouki.Kagedama.Mcp\KoukiMcpTools.cs`.
 
 ## Definition of done
 

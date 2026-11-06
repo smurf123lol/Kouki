@@ -12,8 +12,8 @@ Kouki.Mugura/          ядро команд: атрибуты, реестр, ф
 Shimi/                 абстракции среды выполнения и контексты
 Ubusuna/               консольные адаптеры и UbusunaBuilder
 Kouki.Kagedama*/       прикладной слой, контракты, SQLite-хранилище
-Kagedama.api/          HTTP-хост: приём, задачи, журнал, голос, дашборд
-Kagedama.mcp/          MCP-сервер stdio для агента
+Kouki.Kagedama.Api/          HTTP-хост: приём, задачи, журнал, голос, дашборд
+Kouki.Kagedama.Mcp/          MCP-сервер stdio для агента
 Kouki.Kagedama.Bot/    Telegram-бот
 Kouki.Tests/           xUnit-тесты
 ```

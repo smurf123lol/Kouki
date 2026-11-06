@@ -12,7 +12,7 @@
 #
 # Ловушка, из-за которой скрипт отказывается работать: `rsync --delete` сносит
 # приложение, если источник и цель не выровнены. Поэтому до rsync проверяются
-# маркеры в каждом каталоге (`Kagedama.api.dll`, `Kagedama.mcp.dll`), форма деплоя
+# маркеры в каждом каталоге (`Kouki.Kagedama.Api.dll`, `Kouki.Kagedama.Mcp.dll`), форма деплоя
 # (self-contained и наличие нативок sherpa) и то, что ни один из путей не лежит
 # внутри другого. Перед заменой файлов делается копия в `<каталог>.prev`, и при
 # провале health или смоука прод возвращается на неё автоматически — если копия
@@ -100,16 +100,16 @@ MCP_DIR_REAL=$(cd "$MCP_DIR" 2>/dev/null && pwd -P || true)
 [ -n "$MCP_DIR_REAL" ] ||
     die "нет каталога MCP: $MCP_DIR (первый раз создайте: sudo install -d -o kouki -g kouki $MCP_DIR)"
 
-for name in Kagedama.api.dll appsettings.json wwwroot/app.js \
+for name in Kouki.Kagedama.Api.dll appsettings.json wwwroot/app.js \
             bot/Kouki.Kagedama.Bot.dll bot/appsettings.json \
-            mcp/Kagedama.mcp.dll mcp/appsettings.json; do
+            mcp/Kouki.Kagedama.Mcp.dll mcp/appsettings.json; do
     [ -e "$FROM/$name" ] || die "в артефакте нет $name — это не тот каталог (нужен корень артефакта publish/linux-x64)"
 done
 
 # Маркеры целей: иначе --delete доберётся до чужого каталога (например, --mcp-dir /opt/kouki
 # снесёт и app, и mcp). Проверяются оба каталога, а не только app.
-[ -e "$APP_DIR_REAL/Kagedama.api.dll" ] || die "$APP_DIR_REAL не похож на установленный сервер (нет Kagedama.api.dll)"
-[ -e "$MCP_DIR_REAL/Kagedama.mcp.dll" ] || die "$MCP_DIR_REAL не похож на MCP-сервер (нет Kagedama.mcp.dll)"
+[ -e "$APP_DIR_REAL/Kouki.Kagedama.Api.dll" ] || [ -e "$APP_DIR_REAL/Kagedama.api.dll" ] || die "$APP_DIR_REAL не похож на установленный сервер (нет Kouki.Kagedama.Api.dll)"
+[ -e "$MCP_DIR_REAL/Kouki.Kagedama.Mcp.dll" ] || [ -e "$MCP_DIR_REAL/Kagedama.mcp.dll" ] || die "$MCP_DIR_REAL не похож на MCP-сервер (нет Kouki.Kagedama.Mcp.dll)"
 
 # Вложенность в любую сторону: rsync --delete по родителю снёс бы соседа, а цель внутри
 # источника удалила бы артефакт во время чтения.

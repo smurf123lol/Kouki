@@ -269,10 +269,10 @@ if [ "$DRY_RUN" -eq 1 ]; then
     exit 0
 fi
 
-if [ -z "$SOURCE" ] || [ ! -f "$SOURCE/Kagedama.api.dll" ]; then
-    echo "Нужен каталог публикации с Kagedama.api.dll: sudo $0 /path/to/publish" >&2
+if [ -z "$SOURCE" ] || [ ! -f "$SOURCE/Kouki.Kagedama.Api.dll" ]; then
+    echo "Нужен каталог публикации с Kouki.Kagedama.Api.dll: sudo $0 /path/to/publish" >&2
     echo "Собрать: tools/publish-linux.ps1 (Windows) или" >&2
-    echo "  dotnet publish Kagedama.api/Kagedama.api.csproj -c Release -r linux-x64 --self-contained false -p:KoukiEnableSherpa=true -o publish/linux-x64" >&2
+    echo "  dotnet publish Kouki.Kagedama.Api/Kouki.Kagedama.Api.csproj -c Release -r linux-x64 --self-contained false -p:KoukiEnableSherpa=true -o publish/linux-x64" >&2
     exit 2
 fi
 

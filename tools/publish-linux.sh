@@ -76,9 +76,9 @@ while [ $# -gt 0 ]; do
 done
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-API_PROJECT="$REPO_ROOT/Kagedama.api/Kagedama.api.csproj"
+API_PROJECT="$REPO_ROOT/Kouki.Kagedama.Api/Kouki.Kagedama.Api.csproj"
 BOT_PROJECT="$REPO_ROOT/Kouki.Kagedama.Bot/Kouki.Kagedama.Bot.csproj"
-MCP_PROJECT="$REPO_ROOT/Kagedama.mcp/Kagedama.mcp.csproj"
+MCP_PROJECT="$REPO_ROOT/Kouki.Kagedama.Mcp/Kouki.Kagedama.Mcp.csproj"
 for project in "$API_PROJECT" "$BOT_PROJECT" "$MCP_PROJECT"; do
     [ -f "$project" ] || die "не найден проект: $project"
 done
@@ -186,9 +186,9 @@ dotnet publish "$MCP_PROJECT" \
     -o "$STAGE/mcp" || die "dotnet publish MCP завершился с кодом $?"
 
 missing=()
-for name in Kagedama.api.dll appsettings.json wwwroot/app.js \
+for name in Kouki.Kagedama.Api.dll appsettings.json wwwroot/app.js \
             bot/Kouki.Kagedama.Bot.dll bot/appsettings.json \
-            mcp/Kagedama.mcp.dll mcp/appsettings.json; do
+            mcp/Kouki.Kagedama.Mcp.dll mcp/appsettings.json; do
     [ -e "$STAGE/$name" ] || missing+=("$name")
 done
 
