@@ -21,7 +21,6 @@ public sealed class IntentDatasetTests
         "list_reminders",
         "complete_reminder",
         "ask",
-        "chat",
     ];
 
     private static readonly Dictionary<string, int> ExpectedPhraseCounts = new(StringComparer.Ordinal)
@@ -32,8 +31,7 @@ public sealed class IntentDatasetTests
         ["add_reminder"] = 20,
         ["list_reminders"] = 28,
         ["complete_reminder"] = 25,
-        ["ask"] = 30,
-        ["chat"] = 30,
+        ["ask"] = 60,
     };
 
     [Fact]
@@ -237,7 +235,7 @@ public sealed class IntentDatasetTests
             Assert.Contains(label, result.Output);
         }
 
-        Assert.Contains("Итого: 8 классов", result.Output);
+        Assert.Contains($"Итого: {ExpectedClasses.Length} классов", result.Output);
     }
 
     [Fact]
@@ -247,7 +245,7 @@ public sealed class IntentDatasetTests
 
         Assert.Equal(IntentDatasetCli.ExitSuccess, result.Code);
         Assert.Empty(result.Error);
-        Assert.Contains("Итого: 8 классов", result.Output);
+        Assert.Contains($"Итого: {ExpectedClasses.Length} классов", result.Output);
         Assert.DoesNotContain("Датасет записан", result.Output);
     }
 

@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Проверка и импорт разметки интентов — этап 1 (Windows-версия tools/intents.sh).
 
@@ -47,7 +47,7 @@ $ErrorActionPreference = 'Stop'
 # Интенты каталога (Kouki.Yasabi/LlmIntentClassifier.cs, DefaultIntents) плюс служебная
 # метка unclassified.
 $Known = @('add_task', 'list_tasks', 'complete_task', 'add_reminder', 'list_reminders',
-    'complete_reminder', 'ask', 'chat')
+    'complete_reminder', 'ask')
 $Allowed = $Known + 'unclassified'
 
 $File = Join-Path $Dir 'labeled.jsonl'

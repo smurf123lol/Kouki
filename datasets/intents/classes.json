@@ -6,7 +6,6 @@
     "add_reminder",
     "list_reminders",
     "complete_reminder",
-    "ask",
-    "chat"
+    "ask"
   ]
 }

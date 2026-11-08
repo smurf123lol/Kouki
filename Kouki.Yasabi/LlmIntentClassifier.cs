@@ -21,7 +21,7 @@ public sealed class LlmIntentClassifier : IIntentClassifier
     public const string ModelName = "llm";
 
     /// <summary>Интенты по умолчанию: те же, что понимает сервер.</summary>
-    public static readonly string[] DefaultIntents = ["add_task", "list_tasks", "complete_task", "add_reminder", "list_reminders", "complete_reminder", "ask", "chat"];
+    public static readonly string[] DefaultIntents = ["add_task", "list_tasks", "complete_task", "add_reminder", "list_reminders", "complete_reminder", "ask"];
 
     private static readonly JsonSerializerOptions Serializer = new()
     {
@@ -179,7 +179,7 @@ public sealed class LlmIntentClassifier : IIntentClassifier
                "add_reminder — просьба напомнить, и только если во фразе есть время или срок " +
                "(«через 20 минут», «завтра в 9», «каждый день»); без времени это add_task; " +
                "list_reminders — показать напоминания; complete_reminder — закрыть напоминание; " +
-               "ask — вопрос, ответ на который нужно найти; chat — разговор или благодарность без команды; " +
+               "ask — вопрос или разговор с ассистентом, требующий ответа; " +
                "unknown — если не подходит ничего. " +
                "confidence — уверенность от 0 до 1. " +
                "Добавь до 10 коротких тегов по смыслу фразы: массив строк без «#» и скобок, нижним регистром; " +
