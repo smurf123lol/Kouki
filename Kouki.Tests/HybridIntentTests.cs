@@ -22,7 +22,7 @@ public sealed class HybridIntentTests
     public async Task Confident_rules_do_not_touch_the_model()
     {
         var rules = new CountingClassifier(new IntentResult("add_task", 1d, Model: RuleIntentClassifier.ModelName));
-        var llm = new CountingClassifier(new IntentResult("chat", 0.9, Model: LlmIntentClassifier.ModelName));
+        var llm = new CountingClassifier(new IntentResult("ask", 0.9, Model: LlmIntentClassifier.ModelName));
         var hybrid = new HybridIntentClassifier(rules, llm);
 
         IntentResult result = await hybrid.ClassifyAsync("запиши задачу купить хлеб");
@@ -50,12 +50,12 @@ public sealed class HybridIntentTests
     public async Task Weak_rules_answer_below_threshold_goes_to_the_model()
     {
         var rules = new CountingClassifier(new IntentResult("add_task", 0.5, Model: RuleIntentClassifier.ModelName));
-        var llm = new CountingClassifier(new IntentResult("chat", 0.8, Model: LlmIntentClassifier.ModelName));
+        var llm = new CountingClassifier(new IntentResult("ask", 0.8, Model: LlmIntentClassifier.ModelName));
         var hybrid = new HybridIntentClassifier(rules, llm, fallbackBelow: 0.95d);
 
         IntentResult result = await hybrid.ClassifyAsync("ну не знаю");
 
-        Assert.Equal("chat", result.Intent);
+        Assert.Equal("ask", result.Intent);
         Assert.Equal(1, llm.Calls);
     }
 

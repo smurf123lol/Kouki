@@ -27,7 +27,7 @@ DRY_RUN=0
 
 # Интенты каталога (Kouki.Yasabi/LlmIntentClassifier.cs, DefaultIntents) плюс служебная
 # метка unclassified. Список продублирован строкой: скрипт не тянет .NET ради проверки.
-KNOWN="add_task list_tasks complete_task add_reminder list_reminders complete_reminder ask chat"
+KNOWN="add_task list_tasks complete_task add_reminder list_reminders complete_reminder ask"
 
 usage() {
     cat <<'EOF'

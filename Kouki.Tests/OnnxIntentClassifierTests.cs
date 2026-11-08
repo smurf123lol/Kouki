@@ -61,9 +61,9 @@ public sealed class OnnxIntentClassifierTests
     [InlineData("закрой напоминалку", "complete_reminder")]
     [InlineData("сколько минут варить яйцо", "ask")]
     [InlineData("почему небо синее", "ask")]
-    [InlineData("привет как твои дела", "chat")]
-    [InlineData("доброе утро", "chat")]
-    public async Task Classifies_all_8_intents_with_high_confidence(string phrase, string expectedIntent)
+    [InlineData("привет как твои дела", "ask")]
+    [InlineData("доброе утро", "ask")]
+    public async Task Classifies_all_7_intents_with_high_confidence(string phrase, string expectedIntent)
     {
         var paths = ResolveModelPaths();
         if (paths is null)

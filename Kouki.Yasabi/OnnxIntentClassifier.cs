@@ -22,8 +22,7 @@ public sealed class OnnxIntentClassifier : IIntentClassifier, IDisposable
         "add_reminder",
         "list_reminders",
         "complete_reminder",
-        "ask",
-        "chat"
+        "ask"
     ];
 
     private readonly InferenceSession _session;
