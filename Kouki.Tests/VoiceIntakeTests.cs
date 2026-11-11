@@ -106,6 +106,39 @@ public sealed class VoiceIntakeTests : IDisposable
         Assert.Contains("asrConfidence", result.Intake.Task!.MetaJson);
     }
 
+    [Theory]
+    [InlineData("*звук от воды*")]
+    [InlineData("*звук пива*")]
+    [InlineData("(звук от бюджета")]
+    [InlineData("[музыка]")]
+    [InlineData("*поп*")]
+    public async Task Noise_marker_is_not_treated_as_speech(string transcript)
+    {
+        using VoiceFixture fixture = BuildVoiceFixture(transcript, confidence: null);
+
+        VoiceIntakeResult result = await fixture.Service.AcceptAsync(
+            TestWav.Create(), "station", AudioFormat.Wav16KiloHertzMono);
+
+        Assert.Null(result.Intake);
+        Assert.Equal("Речь не распознана.", result.Error);
+        Assert.NotNull(result.AudioPath);
+    }
+
+    [Theory]
+    [InlineData("запиши задачу позвонить маме")]
+    [InlineData("какой сегодня день")]
+    [InlineData("включи музыку")]
+    public async Task Plain_phrase_is_still_intaken(string transcript)
+    {
+        using VoiceFixture fixture = BuildVoiceFixture(transcript, confidence: null);
+
+        VoiceIntakeResult result = await fixture.Service.AcceptAsync(
+            TestWav.Create(), "station", AudioFormat.Wav16KiloHertzMono);
+
+        Assert.NotNull(result.Intake);
+        Assert.Null(result.Error);
+    }
+
     [Fact]
     public async Task Unrecognized_speech_returns_readable_error()
     {

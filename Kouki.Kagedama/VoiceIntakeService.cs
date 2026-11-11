@@ -114,6 +114,17 @@ public sealed class VoiceIntakeService
             }
         }
 
+        if (NoiseTranscript.IsNoise(transcription.Text))
+        {
+            // Шумовая пометка Whisper («*звук от воды*», «[музыка]») — не фраза человека:
+            // аудио уже сохранено для разбора, но задача/ответ не создаются.
+            _logger.LogInformation(
+                "Распознан шум, а не речь (источник {Source}): {Text}",
+                source,
+                transcription.Text);
+            return new VoiceIntakeResult(transcription, null, audioPath, "Речь не распознана.");
+        }
+
         // Уверенность распознавания (если модель её отдаёт) кладётся в мету задачи и журнал,
         // но не влияет на маршрут: за смысл отвечает классификатор интента.
         IntakeResult intake = await _intake.IntakeAsync(
