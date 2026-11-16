@@ -112,6 +112,7 @@ public sealed class ApiHostFixture : IAsyncLifetime
         // параметров эндпоинтов обязаны быть в контейнере — даже те, чьи маршруты тест
         // не зовёт.
         builder.Services.AddUn();
+        builder.Services.AddSingleton(System.Threading.Channels.Channel.CreateUnbounded<string>(new System.Threading.Channels.UnboundedChannelOptions { SingleReader = true }));
         builder.Services.AddSingleton<ISpeechTranscriber, TestTranscriber>();
         builder.Services.AddSingleton<VoiceIntakeService>(sp => new VoiceIntakeService(
             sp.GetRequiredService<ISpeechTranscriber>(),

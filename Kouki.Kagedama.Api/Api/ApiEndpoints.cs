@@ -76,6 +76,8 @@ public static class ApiEndpoints
         api.MapGet("/api/questions", listQuestionsHandler);
         api.MapPost("/api/questions/{id:guid}/task", createQuestionTaskHandler);
 
+        endpoints.MapWakeTelemetryApi();
+
         return endpoints;
     }
 
