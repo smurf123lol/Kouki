@@ -41,6 +41,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<ITagStore>(sp => new SqliteTagStore(sp.GetRequiredService<SqliteSession>()));
         services.TryAddSingleton<IRequestLog>(sp => new SqliteRequestLog(sp.GetRequiredService<SqliteSession>()));
         services.TryAddSingleton<IQuestionStore>(sp => new SqliteQuestionStore(sp.GetRequiredService<SqliteSession>()));
+        services.TryAddSingleton<IWakeTelemetryStore>(sp => new SqliteWakeTelemetryStore(sp.GetRequiredService<SqliteSession>()));
 
         return services;
     }
