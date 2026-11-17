@@ -325,114 +325,7 @@ public static class WakeTelemetryEndpoints
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
           <title>Kouki Wake Telemetry Review</title>
-          <style>
-            :root {
-              --bg: #12151c;
-              --card: #1c2230;
-              --text: #e6edf3;
-              --muted: #8b949e;
-              --border: #30363d;
-              --green: #2ea043;
-              --yellow: #d29922;
-              --orange: #db6d28;
-              --blue: #58a6ff;
-              --red: #f85149;
-            }
-            body {
-              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-              background: var(--bg);
-              color: var(--text);
-              margin: 0;
-              padding: 20px;
-              display: flex;
-              flex-direction: column;
-              align-items: center;
-            }
-            .container {
-              width: 100%;
-              max-width: 800px;
-            }
-            header {
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-              border-bottom: 1px solid var(--border);
-              padding-bottom: 12px;
-              margin-bottom: 20px;
-            }
-            h1 { font-size: 1.3rem; margin: 0; }
-            .stats { font-size: 0.85rem; color: var(--muted); }
-            .stats span { margin-left: 10px; font-weight: bold; color: var(--text); }
-            .card {
-              background: var(--card);
-              border: 1px solid var(--border);
-              border-radius: 8px;
-              padding: 20px;
-              box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-              margin-bottom: 20px;
-            }
-            .meta-grid {
-              display: grid;
-              grid-template-columns: repeat(2, 1fr);
-              gap: 10px;
-              font-size: 0.9rem;
-              margin-bottom: 16px;
-            }
-            .meta-item { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border); padding-bottom: 4px; }
-            .meta-label { color: var(--muted); }
-            .audio-box {
-              display: flex;
-              align-items: center;
-              gap: 15px;
-              margin: 15px 0;
-            }
-            audio { width: 100%; outline: none; }
-            .keys-hint {
-              background: #0d1117;
-              border: 1px solid var(--border);
-              border-radius: 6px;
-              padding: 12px;
-              margin-top: 15px;
-            }
-            .keys-grid {
-              display: grid;
-              grid-template-columns: repeat(3, 1fr);
-              gap: 8px;
-              font-size: 0.85rem;
-            }
-            .key-item { display: flex; align-items: center; gap: 6px; }
-            kbd {
-              background: #21262d;
-              border: 1px solid var(--border);
-              border-radius: 4px;
-              padding: 2px 6px;
-              font-size: 0.8rem;
-              font-family: monospace;
-              color: var(--blue);
-            }
-            .actions-bar {
-              display: flex;
-              gap: 10px;
-              margin-top: 15px;
-              flex-wrap: wrap;
-            }
-            button {
-              padding: 8px 14px;
-              border: none;
-              border-radius: 6px;
-              font-weight: 600;
-              cursor: pointer;
-              transition: opacity 0.15s;
-            }
-            button:hover { opacity: 0.85; }
-            .btn-tp { background: var(--green); color: white; }
-            .btn-confuser { background: var(--orange); color: white; }
-            .btn-speech { background: var(--yellow); color: black; }
-            .btn-noise { background: var(--blue); color: white; }
-            .btn-del { background: var(--red); color: white; }
-            .btn-undo { background: #30363d; color: var(--text); }
-            .empty-state { text-align: center; color: var(--muted); padding: 40px; }
-          </style>
+          <link rel="stylesheet" href="/telemetry/review.css">
         </head>
         <body>
           <div class="container">
@@ -457,12 +350,12 @@ public static class WakeTelemetryEndpoints
                 </div>
 
                 <div class="actions-bar">
-                  <button class="btn-tp" onclick="classify('TP')">[1] True Positive</button>
-                  <button class="btn-confuser" onclick="classify('CONFUSER')">[2] Confuser</button>
-                  <button class="btn-speech" onclick="classify('SPEECH_NEG')">[3] Speech Neg</button>
-                  <button class="btn-noise" onclick="classify('NOISE')">[4] Noise</button>
-                  <button class="btn-del" onclick="classify('DISCARD')">[Del] Discard</button>
-                  <button class="btn-undo" onclick="undo()">[Z] Отмена</button>
+                  <button type="button" class="btn-tp" data-action="classify" data-label="TP">[1] True Positive</button>
+                  <button type="button" class="btn-confuser" data-action="classify" data-label="CONFUSER">[2] Confuser</button>
+                  <button type="button" class="btn-speech" data-action="classify" data-label="SPEECH_NEG">[3] Speech Neg</button>
+                  <button type="button" class="btn-noise" data-action="classify" data-label="NOISE">[4] Noise</button>
+                  <button type="button" class="btn-del" data-action="classify" data-label="DISCARD">[Del] Discard</button>
+                  <button type="button" class="btn-undo" data-action="undo">[Z] Отмена</button>
                 </div>
 
                 <div class="keys-hint">
@@ -479,101 +372,7 @@ public static class WakeTelemetryEndpoints
               </div>
             </div>
           </div>
-
-          <script>
-            let queue = [];
-            let current = null;
-            let lastClassifiedId = null;
-
-            async function loadStats() {
-              try {
-                const res = await fetch('/api/v1/telemetry/stats');
-                if (res.ok) {
-                  const s = await res.json();
-                  document.getElementById('stats').innerHTML =
-                    `Очередь: <span>${s.reviewQueueCount}</span> | Не-речь (auto): <span>${s.autoNoiseCount}</span> | Размечено: <span>${s.labeledCount}</span> | Всего: <span>${s.totalSamples}</span>`;
-                }
-              } catch (e) { console.error(e); }
-            }
-
-            async function fetchQueue() {
-              try {
-                const res = await fetch('/api/v1/telemetry/review-queue?limit=50');
-                if (res.ok) {
-                  queue = await res.json();
-                  nextSample();
-                }
-              } catch (e) { console.error(e); }
-            }
-
-            function nextSample() {
-              if (queue.length === 0) {
-                document.getElementById('content').innerHTML = '<div class="empty-state"><h3>Очередь аудита пуста!</h3><p>Все сэмплы проверены или ещё не поступили со станции.</p></div>';
-                current = null;
-                return;
-              }
-              current = queue.shift();
-              document.getElementById('m-id').innerText = current.sampleId;
-              document.getElementById('m-station').innerText = current.stationId;
-              document.getElementById('m-trigger').innerText = current.triggerType;
-              document.getElementById('m-scores').innerText = `${current.l1Score.toFixed(2)} / ${current.l2Score.toFixed(2)}`;
-              document.getElementById('m-thresholds').innerText = `${current.l1Threshold.toFixed(2)} / ${current.l2Threshold.toFixed(2)}`;
-              document.getElementById('m-time').innerText = new Date(current.capturedAtUnixMs).toLocaleTimeString();
-
-              const audio = document.getElementById('audio');
-              audio.src = `/api/v1/telemetry/audio/${current.sampleId}`;
-              audio.play().catch(() => {});
-            }
-
-            async function classify(label) {
-              if (!current) return;
-              const sampleId = current.sampleId;
-              lastClassifiedId = sampleId;
-              try {
-                await fetch(`/api/v1/telemetry/classify/${sampleId}`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ label })
-                });
-                loadStats();
-                nextSample();
-              } catch (e) { console.error(e); }
-            }
-
-            async function undo() {
-              if (!lastClassifiedId) return;
-              try {
-                await fetch(`/api/v1/telemetry/undo/${lastClassifiedId}`, { method: 'POST' });
-                lastClassifiedId = null;
-                loadStats();
-                fetchQueue();
-              } catch (e) { console.error(e); }
-            }
-
-            window.addEventListener('keydown', (e) => {
-              if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-              if (e.code === 'Space') {
-                e.preventDefault();
-                const audio = document.getElementById('audio');
-                if (audio.paused) audio.play(); else audio.pause();
-              } else if (e.key === '1') {
-                classify('TP');
-              } else if (e.key === '2') {
-                classify('CONFUSER');
-              } else if (e.key === '3') {
-                classify('SPEECH_NEG');
-              } else if (e.key === '4') {
-                classify('NOISE');
-              } else if (e.key === 'Delete' || e.key === 'Backspace') {
-                classify('DISCARD');
-              } else if (e.key === 'z' || e.key === 'Z' || e.key === 'я' || e.key === 'Я') {
-                undo();
-              }
-            });
-
-            loadStats();
-            fetchQueue();
-          </script>
+          <script src="/telemetry/review.js" defer></script>
         </body>
         </html>
     """;
