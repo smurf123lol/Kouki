@@ -978,9 +978,18 @@ async function loadWake() {
         const stats = await api('/api/v1/telemetry/stats');
         $('wake-meta').textContent = `Очередь: ${stats.reviewQueueCount} | Не-речь (auto): ${stats.autoNoiseCount} | Размечено: ${stats.labeledCount} | Всего: ${stats.totalSamples}`;
         
-        if (!state.wakeQueue || state.wakeQueue.length === 0) {
+        const countChanged = (stats.reviewQueueCount !== state.lastReviewQueueCount);
+        state.lastReviewQueueCount = stats.reviewQueueCount;
+
+        if (countChanged || !state.wakeQueue || state.wakeQueue.length === 0) {
             const queue = await api('/api/v1/telemetry/review-queue?limit=50');
-            state.wakeQueue = Array.isArray(queue) ? queue : [];
+            const sortFn = (a, b) => state.wakeSortDesc
+                ? ((Number(b.sampleId) || b.capturedAtUnixMs) - (Number(a.sampleId) || a.capturedAtUnixMs))
+                : ((Number(a.sampleId) || a.capturedAtUnixMs) - (Number(b.sampleId) || b.capturedAtUnixMs));
+            const currentId = state.wakeCurrent ? state.wakeCurrent.sampleId : null;
+            state.wakeQueue = Array.isArray(queue)
+                ? queue.filter(item => item.sampleId !== currentId).sort(sortFn)
+                : [];
         }
         if (!state.wakeCurrent) {
             await renderWakeSample();
@@ -994,7 +1003,10 @@ async function renderWakeSample() {
     if (!state.wakeQueue || state.wakeQueue.length === 0) {
         try {
             const queue = await api('/api/v1/telemetry/review-queue?limit=50');
-            state.wakeQueue = Array.isArray(queue) ? queue : [];
+            const sortFn = (a, b) => state.wakeSortDesc
+                ? ((Number(b.sampleId) || b.capturedAtUnixMs) - (Number(a.sampleId) || a.capturedAtUnixMs))
+                : ((Number(a.sampleId) || a.capturedAtUnixMs) - (Number(b.sampleId) || b.capturedAtUnixMs));
+            state.wakeQueue = Array.isArray(queue) ? queue.slice().sort(sortFn) : [];
         } catch {
             state.wakeQueue = [];
         }
@@ -1027,6 +1039,11 @@ async function renderWakeSample() {
             state.wakeBlobUrl = URL.createObjectURL(blob);
             $('wake-audio').src = state.wakeBlobUrl;
             $('wake-audio').play().catch(() => {});
+        } else {
+            console.warn('Сэмпл ' + cur.sampleId + ' не найден (404), переход к следующему');
+            state.wakeCurrent = null;
+            await renderWakeSample();
+            return;
         }
     } catch (e) {
         console.error('Ошибка воспроизведения аудио вейк-ворда', e);
@@ -1379,6 +1396,21 @@ $('wake-btn-speech')?.addEventListener('click', () => classifyWake('SPEECH_NEG')
 $('wake-btn-noise')?.addEventListener('click', () => classifyWake('NOISE'));
 $('wake-btn-del')?.addEventListener('click', () => classifyWake('DISCARD'));
 $('wake-btn-undo')?.addEventListener('click', () => undoWake());
+$('wake-sort-btn')?.addEventListener('click', async () => {
+    state.wakeSortDesc = !state.wakeSortDesc;
+    $('wake-sort-btn').textContent = state.wakeSortDesc ? 'Сортировка: ID ↓ (новые)' : 'Сортировка: ID ↑ (старые)';
+    try {
+        const queue = await api('/api/v1/telemetry/review-queue?limit=50');
+        const sortFn = (a, b) => state.wakeSortDesc
+            ? ((Number(b.sampleId) || b.capturedAtUnixMs) - (Number(a.sampleId) || a.capturedAtUnixMs))
+            : ((Number(a.sampleId) || a.capturedAtUnixMs) - (Number(b.sampleId) || b.capturedAtUnixMs));
+        state.wakeQueue = Array.isArray(queue) ? queue.slice().sort(sortFn) : [];
+        state.wakeCurrent = null;
+        await renderWakeSample();
+    } catch (e) {
+        console.error('Ошибка смены сортировки:', e);
+    }
+});
 
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && state.tab === 'intake') {
