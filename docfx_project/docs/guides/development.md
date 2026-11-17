@@ -10,7 +10,7 @@
 ```
 Kouki.Mugura/          ядро команд: атрибуты, реестр, фабрика, валидаторы, диспетчер, роутеры
 Shimi/                 абстракции среды выполнения и контексты
-Ubusuna/               консольные адаптеры и UbusunaBuilder
+Adapters.Console/      консольные адаптеры
 Kouki.Kagedama*/       прикладной слой, контракты, SQLite-хранилище
 Kouki.Kagedama.Api/          HTTP-хост: приём, задачи, журнал, голос, дашборд
 Kouki.Kagedama.Mcp/          MCP-сервер stdio для агента
@@ -61,7 +61,7 @@ dotnet test Kouki.Tests/Kouki.Tests.csproj
 
 Покрыто: реестр и атрибуты, фабрика из JSON, валидация, диспетчер и скоупы, роутер
 (ошибки/контекст/исключения), `DelegatingRouter`, защита `ConsoleFileSystem` от выхода
-за корень, `ConsoleTerminal`, `UbusunaBuilder`.
+за корень, `ConsoleTerminal`, `ConsoleContextBuilder`.
 
 ## Сборка без доступа к nuget.org
 

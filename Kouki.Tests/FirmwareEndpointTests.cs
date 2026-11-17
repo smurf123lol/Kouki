@@ -15,7 +15,7 @@ using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
 using Kouki.Mugura.Dispatcher;
 using Kouki.Shimi.ServiceAbstractions;
-using Kouki.Ubusuna.DependencyInjection;
+using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Un;
 
 using Microsoft.AspNetCore.Builder;
@@ -251,7 +251,7 @@ public sealed class FirmwareEndpointTests
                 DatabasePath = dbPath,
                 DefaultSource = TaskSources.Api,
             });
-            builder.Services.AddUbusuna();
+            builder.Services.AddConsoleAdapters();
             builder.Services.AddUn();
             builder.Services.AddSingleton<ISpeechTranscriber, TestTranscriber>();
             builder.Services.AddSingleton<VoiceIntakeService>(sp => new VoiceIntakeService(

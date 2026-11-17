@@ -5,7 +5,7 @@ using Kouki.Kagedama.Data;
 using Kouki.Kagedama.Hosting;
 using Kouki.Kagedama.Mcp;
 using Kouki.Shimi.Context;
-using Kouki.Ubusuna.DependencyInjection;
+using Kouki.Adapters.Console.DependencyInjection;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,7 +29,7 @@ public sealed class McpSessionTests : IDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         // Адаптеры консоли — то же, что получает настоящий MCP-хост: контексту нужны файлы и терминал.
-        services.AddUbusuna();
+        services.AddConsoleAdapters();
         services.AddKoukiCore(new KoukiHostSettings
         {
             DatabasePath = Path.Combine(_directory, "kouki.sqlite"),

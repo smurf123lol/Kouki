@@ -6,7 +6,7 @@ Kouki — это набор библиотек для создания авто�
 
 - **Kouki.Mugura** — ядро оркестрации команд: реестр, фабрика DTO, валидация, диспетчер, роутеры.
 - **Kouki.Shimi** (`Shimi.csproj`) — абстракции окружения (`IFileSystem`, `ITerminal`, `IStateStore`, `ITelemetryLogger`) и подсистема контекстов выполнения.
-- **Kouki.Ubusuna** — готовые адаптеры (`ConsoleFileSystem`, `ConsoleTerminal`), `UbusunaBuilder` и DI-расширения.
+- **Kouki.Adapters.Console** — готовые консольные адаптеры (`ConsoleFileSystem`, `ConsoleTerminal`) и DI-расширение `AddConsoleAdapters()`.
 - **Kouki.Tests** — xUnit-тесты (реестр, фабрика, валидация, роутер, адаптеры, потокобезопасность).
 - **Kouki.Kagedama.Api / Kouki.Kagedama.Mcp / Kouki.Kagedama.Bot** — точки входа: HTTP-хост с дашбордом, MCP-сервер для агента, Telegram-бот.
 

@@ -6,7 +6,6 @@ using Kouki.Mugura.DependencyInjection;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
 using Kouki.Shimi.ServiceAbstractions;
-using Kouki.Ubusuna.Commands;
 using Kouki.Yasabi;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -158,9 +157,7 @@ public sealed class VoiceIntakeTests : IDisposable
         DatabaseInitializer.Initialize(databasePath);
 
         services.AddKagedamaData(databasePath);
-        services.AddMugura(
-            typeof(PingHandler).Assembly,
-            typeof(ListTasksHandler).Assembly);
+        services.AddMugura(typeof(ListTasksHandler).Assembly);
         services.AddShimiContext();
         services.AddYasabi();
         services.AddSingleton(new IntakeOptions());

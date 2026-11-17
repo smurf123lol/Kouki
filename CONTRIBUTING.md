@@ -49,7 +49,7 @@ dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll
 | `Kouki.Shimi` | контракты окружения: файлы, терминал, состояние, речь (`ISpeechTranscriber`) |
 | `Kouki.Mugura` | команды: атрибуты, реестр, фабрика, диспетчер, роутеры, подтверждения |
 | `Kouki.Un` | распознавание речи (sherpa-onnx + заглушка), включается флагом сборки |
-| `Kouki.Ubusuna` | консольные адаптеры и конструктор контекста |
+| `Kouki.Adapters.Console` | консольные адаптеры и их регистрация |
 | `Kouki.Yasabi` | классификация фразы (правила), журнал вердиктов, `IIntentRouter` |
 | `Kouki.Kagedama.Contracts` | интерфейсы данных, статусы, приоритеты, источники, исходы |
 | `Kouki.Kagedama.Data` | SQLite: сессия, единица работы, четыре хранилища, схема |

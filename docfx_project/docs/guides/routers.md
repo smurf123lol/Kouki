@@ -67,11 +67,11 @@ services.AddSingleton<IRouter>(sp => new LoggingRouter(
 ## Планируемые роутеры
 
 `RemoteRouter` (HTTP/WebSocket) и `MushiRouter` (маршрутизация по домену/интенту)
-описаны в `architecture.md`, но в коде ещё не реализованы. Папка `Ubusuna/Routers` — заготовка.
+описаны в `architecture.md`, но в коде ещё не реализованы. Папка `Adapters.Console/Routers` — заготовка.
 
 ## Контексты
 
 `IExecutionContext` держит `IFileSystem`, `ITerminal`, `IStateStore` и словарь сервисов.
 Жизненный цикл задаёт приложение: `IContextRegistry.RegisterContext(name, ctx)` +
-`SetDefaultContext(name)`. `UbusunaBuilder` умеет собрать реестр из объявленных контекстов
+`SetDefaultContext(name)`. `ConsoleContextBuilder` умеет собрать реестр из объявленных контекстов
 и назначить контекст по умолчанию.

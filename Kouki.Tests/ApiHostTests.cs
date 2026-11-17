@@ -14,7 +14,7 @@ using Kouki.Kagedama.Hosting;
 using Kouki.Mugura.Dispatcher;
 using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
-using Kouki.Ubusuna.DependencyInjection;
+using Kouki.Adapters.Console.DependencyInjection;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -107,7 +107,7 @@ public sealed class ApiHostFixture : IAsyncLifetime
 
         // Консольные адаптеры нужны InitializeKouki: контекст по умолчанию берёт из них
         // IFileSystem и ITerminal — без регистрации контекст не собрать.
-        builder.Services.AddUbusuna();
+        builder.Services.AddConsoleAdapters();
 
         // Метаданные маршрутов резолвятся целиком при первом запросе, поэтому все типы
         // параметров эндпоинтов обязаны быть в контейнере — даже те, чьи маршруты тест

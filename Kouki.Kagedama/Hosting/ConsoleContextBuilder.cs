@@ -1,13 +1,14 @@
+using Kouki.Adapters.Console;
+using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
-using Kouki.Ubusuna.Adapters;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace Kouki.Ubusuna;
+namespace Kouki.Kagedama.Hosting;
 
 /// <summary>
-/// Fluent-конструктор слоя Ubusuna: регистрирует адаптеры (файловая система, терминал),
+/// Fluent-конструктор консольного окружения: регистрирует адаптеры (файловая система, терминал),
 /// собирает <see cref="IContextRegistry"/> из объявленных контекстов и назначает контекст
 /// по умолчанию.
 /// </summary>
@@ -24,7 +25,7 @@ namespace Kouki.Ubusuna;
 /// вызова <see cref="Build"/>.
 /// </para>
 /// </remarks>
-public class UbusunaBuilder
+public class ConsoleContextBuilder
 {
     private readonly IServiceCollection _services;
     private readonly List<Action<IServiceCollection>> _configurators = new();
@@ -33,20 +34,20 @@ public class UbusunaBuilder
     private bool _useConsoleAdapters = true;
     private bool _built;
 
-    public UbusunaBuilder(IServiceCollection services)
+    public ConsoleContextBuilder(IServiceCollection services)
     {
         _services = services ?? throw new ArgumentNullException(nameof(services));
     }
 
     /// <summary>Регистрировать ли консольные адаптеры по умолчанию (включено).</summary>
-    public UbusunaBuilder UseConsoleAdapters(bool use = true)
+    public ConsoleContextBuilder UseConsoleAdapters(bool use = true)
     {
         _useConsoleAdapters = use;
         return this;
     }
 
     /// <summary>Объявить контекст; фабрика получает реальный <see cref="IServiceProvider"/>.</summary>
-    public UbusunaBuilder AddContext(string name, Func<IServiceProvider, IExecutionContext> factory)
+    public ConsoleContextBuilder AddContext(string name, Func<IServiceProvider, IExecutionContext> factory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(factory);
@@ -56,15 +57,15 @@ public class UbusunaBuilder
     }
 
     /// <summary>Имя контекста, который станет контекстом по умолчанию (по умолчанию <c>"default"</c>).</summary>
-    public UbusunaBuilder SetDefaultContext(string name)
+    public ConsoleContextBuilder SetDefaultContext(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         _defaultContextName = name;
         return this;
     }
 
-    /// <summary>Дополнительная настройка <see cref="IServiceCollection"/> перед регистрацией Ubusuna.</summary>
-    public UbusunaBuilder ConfigureServices(Action<IServiceCollection> configure)
+    /// <summary>Дополнительная настройка <see cref="IServiceCollection"/> перед регистрацией окружения.</summary>
+    public ConsoleContextBuilder ConfigureServices(Action<IServiceCollection> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
 
@@ -77,7 +78,7 @@ public class UbusunaBuilder
     {
         if (_built)
             throw new InvalidOperationException(
-                "UbusunaBuilder.Build() уже вызывался: повторный вызов продублировал бы регистрации.");
+                "ConsoleContextBuilder.Build() уже вызывался: повторный вызов продублировал бы регистрации.");
 
         _built = true;
 
@@ -85,10 +86,7 @@ public class UbusunaBuilder
             configure(_services);
 
         if (_useConsoleAdapters)
-        {
-            _services.TryAddSingleton<IFileSystem, ConsoleFileSystem>();
-            _services.TryAddSingleton<ITerminal, ConsoleTerminal>();
-        }
+            _services.AddConsoleAdapters();
 
         _services.AddSingleton<IContextRegistry>(CreateRegistry);
     }

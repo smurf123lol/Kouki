@@ -32,7 +32,7 @@
     <ProjectReference Include="..\Kouki.Un\Kouki.Un.csproj" />
     <ProjectReference Include="..\Kouki.Yasabi\Kouki.Yasabi.csproj" />
     <ProjectReference Include="..\Shimi\Shimi.csproj" />
-    <ProjectReference Include="..\Ubusuna\Ubusuna.csproj" />
+    <ProjectReference Include="..\Adapters.Console\Kouki.Adapters.Console.csproj" />
   </ItemGroup>
 
 </Project>

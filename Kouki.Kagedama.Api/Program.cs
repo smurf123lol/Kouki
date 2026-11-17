@@ -12,8 +12,7 @@ using Kouki.Mugura.Dispatcher;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
-using Kouki.Ubusuna;
-using Kouki.Ubusuna.DependencyInjection;
+using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Yasabi;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -141,7 +140,7 @@ builder.Services.AddKoukiCore(new KoukiHostSettings
     TagModeBySource = new Dictionary<string, string>(serverOptions.TagModeBySource, StringComparer.OrdinalIgnoreCase),
     IntentModelDirectory = serverOptions.IntentModelDirectory,
 });
-builder.Services.AddUbusuna();
+builder.Services.AddConsoleAdapters();
 
 // Голос: без пакета sherpa-onnx работает заглушка (503 на /api/voice),
 // с -p:KoukiEnableSherpa=true подключается настоящее распознавание.

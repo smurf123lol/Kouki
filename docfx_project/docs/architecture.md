@@ -6,7 +6,7 @@ Kouki — модульная платформа для оркестрации к
 
 - **Kouki.Mugura** (сборка `Kouki.Mugura.dll`) — чистое ядро: реестр команд, фабрика DTO, валидация, диспетчер, роутеры. Не зависит от окружения.
 - **Kouki.Shimi** (проект `Shimi.csproj`, `AssemblyName`/`RootNamespace` = `Kouki.Shimi`) — абстракции окружения и подсистема контекстов выполнения.
-- **Kouki.Ubusuna** (`Kouki.Ubusuna.dll`) — готовые адаптеры, `UbusunaBuilder` и DI-расширения.
+- **Kouki.Adapters.Console** (`Kouki.Adapters.Console.dll`) — консольные адаптеры и DI-расширение `AddConsoleAdapters()`.
 - **Kagedama.api / Kagedama.mcp / Kouki.Kagedama.Bot** — точки входа: HTTP-хост с дашбордом, MCP-сервер для агента и Telegram-бот.
 
 Такое разделение даёт чистое, тестируемое ядро, подменяемые адаптеры и независимые точки входа.
@@ -70,13 +70,13 @@ Kouki — модульная платформа для оркестрации к
 - **`InMemoryStateStore`** — потокобезопасное хранилище в памяти.
 - **`AddShimiContext`** (`Kouki.Shimi.DependencyInjection`) — `TryAdd`-регистрация `IContextRegistry` и `IStateStore`.
 
-`Shimi` **не создаёт** контекст по умолчанию автоматически: его задаёт приложение (`SetDefaultContext`) или `UbusunaBuilder`.
+`Shimi` **не создаёт** контекст по умолчанию автоматически: его задаёт приложение (`SetDefaultContext`) или `ConsoleContextBuilder` (`Kouki.Kagedama.Hosting`).
 
 ---
 
-### 4. Ubusuna (библиотека расширений)
+### 4. Адаптеры окружения (`Kouki.Adapters.Console`)
 
-#### 4.1. Адаптеры (`Kouki.Ubusuna.Adapters`)
+#### 4.1. Адаптеры (`Kouki.Adapters.Console`)
 
 - **`ConsoleFileSystem`** — реализует `IFileSystem`, `ITextFileSystem`, `IJsonFileSystem`; корень задаётся в конструкторе (по умолчанию — текущий каталог), пути нормализуются и проверяются на выход за корень (`UnauthorizedAccessException`), `CancellationToken` учитывается.
 - **`ConsoleTerminal`** — `ProcessStartInfo.ArgumentList`, `cmd.exe /c` на Windows и `/bin/sh -c` на Unix; при ненулевом коде выхода бросает `InvalidOperationException` с кодом и stderr.
@@ -84,9 +84,9 @@ Kouki — модульная платформа для оркестрации к
 
 #### 4.2. Сборка конфигурации
 
-- **`UbusunaBuilder`** (`Kouki.Ubusuna`) — fluent-конфигурация: `UseConsoleAdapters()`, `AddContext(name, factory)`, `SetDefaultContext(name)`, `ConfigureServices(...)`, финальный `Build()`. Регистрирует `IContextRegistry` фабрикой с реальным `IServiceProvider`, наполняет реестр объявленными контекстами и при отсутствии явного — создаёт консольный контекст по умолчанию. Повторный `Build()` бросает `InvalidOperationException`.
-- **`AddUbusuna(Action<UbusunaOptions>?)`** (`Kouki.Ubusuna.DependencyInjection`) — `TryAdd`-регистрация адаптеров при `UseConsoleAdapters`.
-- **`PingCommand` / `PingHandler`** — эталонная команда `ping` (возвращает `"pong"`).
+- **`ConsoleContextBuilder`** (`Kouki.Kagedama.Hosting`) — fluent-конфигурация: `UseConsoleAdapters()`, `AddContext(name, factory)`, `SetDefaultContext(name)`, `ConfigureServices(...)`, финальный `Build()`. Регистрирует `IContextRegistry` фабрикой с реальным `IServiceProvider`, наполняет реестр объявленными контекстами и при отсутствии явного — создаёт консольный контекст по умолчанию. Повторный `Build()` бросает `InvalidOperationException`.
+- **`AddConsoleAdapters()`** (`Kouki.Adapters.Console.DependencyInjection`) — `TryAdd`-регистрация консольных адаптеров.
+- **`PingCommand` / `PingHandler`** — эталонная команда `ping` (возвращает `"pong"`); после T133 живёт в `Kouki.Tests` как пример для тестов.
 
 #### 4.3. Роутеры
 
@@ -114,7 +114,7 @@ Kouki — модульная платформа для оркестрации к
 ### 7. Преимущества разделения
 
 - **Чистое ядро** — `Mugura` не знает про файловую систему и процессы, тестируется без окружения.
-- **Подменяемые адаптеры** — `Shimi` определяет контракты, `Ubusuna` даёт консольные реализации, приложение — свои (Obsidian, WinAPI, LiteDB).
+- **Подменяемые адаптеры** — `Shimi` определяет контракты, `Kouki.Adapters.Console` даёт консольные реализации, приложение — свои (Obsidian, WinAPI, LiteDB).
 - **Контексты** — переключение окружения (пользователь, проект, сессия) без изменения хендлеров.
 - **Единый протокол** — `JsonNode` на входе и выходе упрощает интеграцию с MCP/HTTP/голосом.
 - **DI-дружественность** — всё собирается стандартным контейнером, `TryAdd`-регистрация не конфликтует с пользовательскими переопределениями.
@@ -123,9 +123,9 @@ Kouki — модульная платформа для оркестрации к
 
 ### 8. Рекомендации по использованию
 
-1. Подключить `Kouki.Mugura`, `Kouki.Shimi` (проект `Shimi.csproj`) и, при необходимости, `Kouki.Ubusuna`.
+1. Подключить `Kouki.Mugura`, `Kouki.Shimi` (проект `Shimi.csproj`) и, при необходимости, `Kouki.Adapters.Console`.
 2. В DI вызвать `AddMugura(typeof(MyHandler).Assembly)`; хендлеры помечать `[Command]`.
-3. Для окружения — `AddShimiContext()` либо `new UbusunaBuilder(services).UseConsoleAdapters().SetDefaultContext("console").Build()`.
+3. Для окружения — `AddShimiContext()` либо `new ConsoleContextBuilder(services).UseConsoleAdapters().SetDefaultContext("console").Build()`.
 4. В точке входа (MCP, CLI, HTTP, голос) вызвать `IRouter.RouteAsync(commandName, argument, context?)`.
 5. Нужна сквозная логика (логирование, метрики, авторизация) — унаследоваться от `DelegatingRouter` и зарегистрировать декоратор после `AddMugura`.
 
@@ -133,7 +133,7 @@ Kouki — модульная платформа для оркестрации к
 
 ### 9. Тестирование и сборка
 
-- `Kouki.Tests` (xUnit, подключён в `Kouki.slnx`, папка `/Tests/`) покрывает реестр, фабрику, валидацию, диспетчер, `StaticRouter`, `DelegatingRouter`, адаптеры, `UbusunaBuilder` и потокобезопасность Shimi.
+- `Kouki.Tests` (xUnit, подключён в `Kouki.slnx`, папка `/Tests/`) покрывает реестр, фабрику, валидацию, диспетчер, `StaticRouter`, `DelegatingRouter`, адаптеры, `ConsoleContextBuilder` и потокобезопасность Shimi.
 - CI: `.github/workflows/ci.yml` — `dotnet restore` → `dotnet build` → `dotnet test`.
 - Общие настройки сборки — `Directory.Build.props`.
 - Офлайн-сборка в ограниченной песочнице: `dotnet restore <proj> -m:1 -nodeReuse:false`, затем `dotnet build <proj> --no-restore -m:1 -nodeReuse:false`.

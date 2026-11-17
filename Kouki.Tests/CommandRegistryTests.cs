@@ -2,7 +2,6 @@ using Kouki.Mugura.Attributes;
 using Kouki.Mugura.Commands;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.Mugura.Registry;
-using Kouki.Ubusuna.Commands;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kouki.Tests;
@@ -10,7 +9,7 @@ namespace Kouki.Tests;
 public class CommandRegistryTests
 {
     [Fact]
-    public void Finds_ping_in_ubusuna_assembly()
+    public void Finds_ping_in_test_assembly()
     {
         using var provider = TestHost.Build();
 

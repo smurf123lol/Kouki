@@ -371,7 +371,7 @@ public sealed class IntakeTests
 
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddMugura(typeof(Kouki.Ubusuna.Commands.PingHandler).Assembly, typeof(ListTasksHandler).Assembly);
+            services.AddMugura(typeof(ListTasksHandler).Assembly);
             services.AddShimiContext();
             services.AddYasabi(options => options.Source = "test");
             services.AddKagedamaData(DatabasePath);

@@ -157,7 +157,7 @@ public interface IContextRegistry
 - `IStateStore` — `GetAsync<T>`, `SetAsync<T>`, `RemoveAsync`;
 - `ITelemetryLogger` — `LogEvent`, `LogError`.
 
-Реализации — `Kouki.Ubusuna.Adapters`: `ConsoleFileSystem` (корень + защита от выхода за него), `ConsoleTerminal` (`ArgumentList`, кроссплатформенный shell, код выхода и stderr в исключении). Регистрация — `AddUbusuna()` или `UbusunaBuilder`.
+Реализации — `Kouki.Adapters.Console`: `ConsoleFileSystem` (корень + защита от выхода за него), `ConsoleTerminal` (`ArgumentList`, кроссплатформенный shell, код выхода и stderr в исключении). Регистрация — `AddConsoleAdapters()` или `ConsoleContextBuilder`.
 
 ### 11. Полный цикл
 

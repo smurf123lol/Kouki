@@ -14,7 +14,7 @@
 | `Shimi` (сборка `Kouki.Shimi`) | Абстракции среды выполнения: `IFileSystem`, `ITextFileSystem`, `IJsonFileSystem`, `ITerminal`, `IStateStore`, `ITelemetryLogger`, `ISpeechTranscriber`, `IExecutionContext`, `IContextRegistry`. |
 | `Kouki.Un` | Слух: `ISpeechTranscriber` и `SherpaSpeechTranscriber` (sherpa-onnx, Whisper, офлайн) под флагом сборки; без флага — заглушка `UnavailableSpeechTranscriber`. |
 | `Kouki.Yasabi` | Понимание: правила интентов (`RuleIntentClassifier`), журнал low-confidence (`IClassificationJournal`), маршрут «фраза → команда» (`IIntentRouter`). |
-| `Kouki.Ubusuna` | Платформенный слой: консольные адаптеры (`ConsoleFileSystem`, `ConsoleTerminal`) и `UbusunaBuilder` для регистрации контекстов. |
+| `Kouki.Adapters.Console` | Консольные адаптеры (`ConsoleFileSystem`, `ConsoleTerminal`) и DI-расширение `AddConsoleAdapters()`. |
 | `Kouki.Kagedama` | Прикладной слой: `TaskIntakeService`, `IntakeOptions`, команды `list_tasks` / `complete_task`. Живёт вне транспортов. |
 | `Kouki.Kagedama.Contracts` | Интерфейсы слоя данных без зависимостей: `ITaskStore`, `IActionLog`, `IClassificationJournal` и их записи. |
 | `Kouki.Kagedama.Data` | SQLite-хранилище: `SqliteTaskStore`, `SqliteClassificationJournal`, `SqliteActionLog`, `SqliteStateStore`, `DatabaseInitializer`. |

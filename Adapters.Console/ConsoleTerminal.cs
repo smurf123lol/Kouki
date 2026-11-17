@@ -1,7 +1,7 @@
 using Kouki.Shimi.ServiceAbstractions;
 using System.Diagnostics;
 
-namespace Kouki.Ubusuna.Adapters;
+namespace Kouki.Adapters.Console;
 
 /// <summary>
 /// Реализация <see cref="ITerminal"/> через системную оболочку.

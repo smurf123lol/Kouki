@@ -6,7 +6,6 @@ using System.Threading;
 using Kouki.Mugura.Attributes;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.Mugura.Handlers;
-using Kouki.Ubusuna.Commands;
 using Microsoft.Extensions.DependencyInjection;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
@@ -159,11 +158,10 @@ internal sealed class StubTerminal : ITerminal
 /// <summary>Фабрика тестового DI-контейнера.</summary>
 internal static class TestHost
 {
-    /// <summary>Сборки с хендлерами: тестовая и Ubusuna (там живёт ping).</summary>
+    /// <summary>Сборки с хендлерами: тестовая (в ней же живёт пример команды ping).</summary>
     public static readonly Assembly[] Assemblies =
     {
         typeof(EchoHandler).Assembly,
-        typeof(PingHandler).Assembly
     };
 
     public static ServiceProvider Build()

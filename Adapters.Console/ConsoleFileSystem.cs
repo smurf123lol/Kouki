@@ -2,7 +2,7 @@ using Kouki.Shimi.ServiceAbstractions;
 using System.Text;
 using System.Text.Json;
 
-namespace Kouki.Ubusuna.Adapters;
+namespace Kouki.Adapters.Console;
 
 /// <summary>
 /// Реализация <see cref="IFileSystem"/> поверх локальной файловой системы,

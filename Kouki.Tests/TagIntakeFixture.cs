@@ -37,7 +37,9 @@ internal sealed class TagIntakeFixture : IDisposable
 
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddMugura(typeof(Kouki.Ubusuna.Commands.PingHandler).Assembly, typeof(ListTasksHandler).Assembly);
+        // PingHandler больше не в отдельной сборке (T133): он в Kouki.Tests, где живут и тестовые
+        // хендлеры, поэтому вместе с Kouki.Kagedama вышел бы дубль имён команд.
+        services.AddMugura(typeof(ListTasksHandler).Assembly);
         services.AddShimiContext();
 
         // Свой классификатор регистрируем до AddYasabi: там TryAddSingleton, первый и побеждает.

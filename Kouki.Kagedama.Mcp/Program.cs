@@ -9,8 +9,7 @@ using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
 using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
-using Kouki.Ubusuna;
-using Kouki.Ubusuna.DependencyInjection;
+using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Yasabi;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,14 +83,13 @@ services.AddKoukiCore(new KoukiHostSettings
     Answerer = answererOptions,
     CommandAssemblies =
     [
-        typeof(Kouki.Ubusuna.Commands.PingHandler).Assembly,
         typeof(Kouki.Kagedama.Commands.ListTasksHandler).Assembly,
     ],
     TagMode = tagMode,
     TagModeBySource = tagModeBySource,
 });
 
-services.AddUbusuna();
+services.AddConsoleAdapters();
 services.AddUn();
 services.AddSingleton<KoukiMcpTools>();
 services.AddSingleton<McpSession>();

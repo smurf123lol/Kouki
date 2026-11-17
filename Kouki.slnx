@@ -19,5 +19,5 @@
   <Project Path="Kouki.Un/Kouki.Un.csproj" />
   <Project Path="Kouki.Yasabi/Kouki.Yasabi.csproj" />
   <Project Path="Shimi/Shimi.csproj" />
-  <Project Path="Ubusuna/Ubusuna.csproj" Id="59534aff-3df5-4886-a61f-ba65fd48b84d" />
+  <Project Path="Adapters.Console/Kouki.Adapters.Console.csproj" />
 </Solution>

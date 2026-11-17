@@ -1,20 +1,21 @@
+using Kouki.Adapters.Console;
+using Kouki.Kagedama.Hosting;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
 using Kouki.Shimi.ServiceAbstractions;
-using Kouki.Ubusuna;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kouki.Tests;
 
-/// <summary>Проверки UbusunaBuilder: один контейнер, реестр заполняется, default назначается.</summary>
-public sealed class UbusunaBuilderTests
+/// <summary>Проверки ConsoleContextBuilder: один контейнер, реестр заполняется, default назначается.</summary>
+public sealed class ConsoleContextBuilderTests
 {
     [Fact]
     public void Build_registers_adapters_and_declared_context_as_default()
     {
         var services = new ServiceCollection();
 
-        new UbusunaBuilder(services)
+        new ConsoleContextBuilder(services)
             .UseConsoleAdapters()
             .AddContext("custom", provider => new BaseExecutionContext(
                 "custom",
@@ -32,8 +33,8 @@ public sealed class UbusunaBuilderTests
         Assert.Equal("custom", defaultContext.Name);
         Assert.Equal("custom", registry.GetContext("custom")!.Name);
 
-        Assert.IsType<Kouki.Ubusuna.Adapters.ConsoleFileSystem>(provider.GetRequiredService<IFileSystem>());
-        Assert.IsType<Kouki.Ubusuna.Adapters.ConsoleTerminal>(provider.GetRequiredService<ITerminal>());
+        Assert.IsType<ConsoleFileSystem>(provider.GetRequiredService<IFileSystem>());
+        Assert.IsType<ConsoleTerminal>(provider.GetRequiredService<ITerminal>());
     }
 
     [Fact]
@@ -41,7 +42,7 @@ public sealed class UbusunaBuilderTests
     {
         var services = new ServiceCollection();
 
-        new UbusunaBuilder(services)
+        new ConsoleContextBuilder(services)
             .UseConsoleAdapters()
             .SetDefaultContext("fallback")
             .Build();
@@ -61,9 +62,9 @@ public sealed class UbusunaBuilderTests
         var services = new ServiceCollection();
         services.AddShimiContext();
 
-        new UbusunaBuilder(services)
+        new ConsoleContextBuilder(services)
             .UseConsoleAdapters()
-            .SetDefaultContext("ubusuna-default")
+            .SetDefaultContext("console-default")
             .Build();
 
         using var provider = services.BuildServiceProvider();
@@ -71,7 +72,7 @@ public sealed class UbusunaBuilderTests
         var registry = provider.GetRequiredService<IContextRegistry>();
 
         Assert.True(registry.TryGetDefaultContext(out var defaultContext));
-        Assert.Equal("ubusuna-default", defaultContext.Name);
+        Assert.Equal("console-default", defaultContext.Name);
         Assert.NotNull(provider.GetRequiredService<IStateStore>());
     }
 
@@ -79,7 +80,7 @@ public sealed class UbusunaBuilderTests
     public void Second_build_throws()
     {
         var services = new ServiceCollection();
-        var builder = new UbusunaBuilder(services).UseConsoleAdapters();
+        var builder = new ConsoleContextBuilder(services).UseConsoleAdapters();
 
         builder.Build();
 

@@ -7,10 +7,10 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <AssemblyName>Kouki.Ubusuna</AssemblyName>
-    <RootNamespace>Kouki.Ubusuna</RootNamespace>
-    <PackageId>Kouki.Ubusuna</PackageId>
-    <Description>Платформенный слой Kouki: консольные адаптеры файловой системы и терминала, UbusunaBuilder.</Description>
+    <AssemblyName>Kouki.Adapters.Console</AssemblyName>
+    <RootNamespace>Kouki.Adapters.Console</RootNamespace>
+    <PackageId>Kouki.Adapters.Console</PackageId>
+    <Description>Консольные адаптеры окружения Kouki: файловая система и терминал.</Description>
     <PackageTags>kouki;adapters;console;filesystem;terminal</PackageTags>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -22,7 +22,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Kouki.Mugura\Kouki.Mugura.csproj" />
     <ProjectReference Include="..\Shimi\Shimi.csproj" />
   </ItemGroup>
 
