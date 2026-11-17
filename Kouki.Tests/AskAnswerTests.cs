@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-using Kouki.Kagedama.Commands;
+using Kouki.Reminders.Commands;
+using Kouki.Questions.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kotae;
 

@@ -5,7 +5,6 @@ using Kouki.Kagedama.Api;
 using Kouki.Kagedama.Api.Api;
 using Kouki.Kagedama.Api.Auth;
 using Kouki.Kagedama.Api.Services;
-using Kouki.Kagedama;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
 using Kouki.Mugura.Dispatcher;
@@ -14,6 +13,10 @@ using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
 using Kouki.Tasks;
 using Kouki.Tasks.DependencyInjection;
+using Kouki.Questions;
+using Kouki.Reminders.DependencyInjection;
+using Kouki.Questions.DependencyInjection;
+using Kouki.Journal.DependencyInjection;
 using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Yasabi;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -145,6 +148,9 @@ KoukiHostSettings hostSettings = new()
 };
 builder.Services.AddKoukiCore(hostSettings);
 builder.Services.AddTasks(hostSettings.ToTaskModuleOptions());
+builder.Services.AddReminders();
+builder.Services.AddQuestions();
+builder.Services.AddJournal();
 builder.Services.AddConsoleAdapters();
 
 // Голос: без пакета sherpa-onnx работает заглушка (503 на /api/voice),
@@ -179,7 +185,7 @@ builder.Services.AddSingleton(sp =>
     KoukiServerOptions serverOptions = sp.GetRequiredService<IOptions<KoukiServerOptions>>().Value;
     return new VoiceIntakeService(
         sp.GetRequiredService<ISpeechTranscriber>(),
-        sp.GetRequiredService<TaskIntakeService>(),
+        sp.GetRequiredService<ITaskIntake>(),
         sp.GetRequiredService<ILogger<VoiceIntakeService>>(),
         serverOptions.StoreAudio ? sp.GetRequiredService<IAudioStore>() : null);
 });

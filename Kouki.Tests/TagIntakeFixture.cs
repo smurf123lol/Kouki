@@ -1,5 +1,8 @@
-using Kouki.Kagedama;
-using Kouki.Kagedama.Commands;
+using Kouki.Questions;
+using Kouki.Reminders;
+using Kouki.Reminders.Commands;
+using Kouki.Questions.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Kagedama.Contracts;
 using Kouki.Tasks;
 using Kouki.Kagedama.Data;
@@ -41,7 +44,7 @@ internal sealed class TagIntakeFixture : IDisposable
         services.AddLogging();
         // PingHandler больше не в отдельной сборке (T133): он в Kouki.Tests, где живут и тестовые
         // хендлеры, поэтому вместе с Kouki.Kagedama вышел бы дубль имён команд.
-        services.AddMugura(typeof(Kouki.Tasks.Commands.ListTasksHandler).Assembly, typeof(Kouki.Kagedama.Commands.AddReminderHandler).Assembly);
+        services.AddMugura(typeof(Kouki.Tasks.Commands.ListTasksHandler).Assembly, typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly, typeof(Kouki.Questions.Commands.AskHandler).Assembly);
         services.AddShimiContext();
 
         // Свой классификатор регистрируем до AddYasabi: там TryAddSingleton, первый и побеждает.

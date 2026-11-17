@@ -3,12 +3,15 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 
-using Kouki.Kagedama;
+using Kouki.Questions;
+using Kouki.Reminders;
 using TaskFactory = Kouki.Tasks.TaskFactory;
 using Kouki.Kagedama.Api;
 using Kouki.Kagedama.Api.Api;
 using Kouki.Kagedama.Api.Auth;
-using Kouki.Kagedama.Commands;
+using Kouki.Reminders.Commands;
+using Kouki.Questions.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
 using Kouki.Mugura.Dispatcher;
@@ -122,7 +125,7 @@ public sealed class ApiHostFixture : IAsyncLifetime
         builder.Services.AddSingleton<ISpeechTranscriber, TestTranscriber>();
         builder.Services.AddSingleton<VoiceIntakeService>(sp => new VoiceIntakeService(
             sp.GetRequiredService<ISpeechTranscriber>(),
-            sp.GetRequiredService<TaskIntakeService>(),
+            sp.GetRequiredService<ITaskIntake>(),
             sp.GetRequiredService<ILogger<VoiceIntakeService>>()));
 
         _app = builder.Build();

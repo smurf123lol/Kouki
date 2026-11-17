@@ -1,6 +1,7 @@
+using Kouki.Kagedama.Contracts;
 using Microsoft.Extensions.Logging;
 
-namespace Kouki.Kagedama;
+namespace Kouki.Questions;
 
 /// <summary>
 /// Хранилище голосовых записей.
@@ -48,7 +49,7 @@ public interface IAudioStore
 public sealed class FileAudioStore : IAudioStore
 {
     private readonly string _root;
-    private readonly Contracts.IClassificationJournal _journal;
+    private readonly IClassificationJournal _journal;
     private readonly Microsoft.Extensions.Logging.ILogger<FileAudioStore> _logger;
 
     /// <summary>
@@ -59,7 +60,7 @@ public sealed class FileAudioStore : IAudioStore
     /// <param name="logger">Лог.</param>
     public FileAudioStore(
         string rootDirectory,
-        Contracts.IClassificationJournal journal,
+        IClassificationJournal journal,
         Microsoft.Extensions.Logging.ILogger<FileAudioStore> logger)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rootDirectory);
@@ -92,12 +93,12 @@ public sealed class FileAudioStore : IAudioStore
         DateTimeOffset? labeledBefore = null,
         CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<Contracts.ClassificationEntry> labeled =
+        IReadOnlyList<ClassificationEntry> labeled =
             await _journal.ListLabeledAsync(500, cancellationToken).ConfigureAwait(false);
 
         int removed = 0;
 
-        foreach (Contracts.ClassificationEntry entry in labeled)
+        foreach (ClassificationEntry entry in labeled)
         {
             cancellationToken.ThrowIfCancellationRequested();
 

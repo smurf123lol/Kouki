@@ -11,6 +11,9 @@ using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
 using Kouki.Tasks;
 using Kouki.Tasks.DependencyInjection;
+using Kouki.Reminders.DependencyInjection;
+using Kouki.Questions.DependencyInjection;
+using Kouki.Journal.DependencyInjection;
 using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Yasabi;
 using Microsoft.Extensions.Configuration;
@@ -87,13 +90,18 @@ KoukiHostSettings hostSettings = new()
     CommandAssemblies =
     [
         typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
-        typeof(Kouki.Kagedama.Commands.AddReminderHandler).Assembly,
+        typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
+        typeof(Kouki.Questions.Commands.AskHandler).Assembly,
+        typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
     ],
     TagMode = tagMode,
     TagModeBySource = tagModeBySource,
 };
 services.AddKoukiCore(hostSettings);
 services.AddTasks(hostSettings.ToTaskModuleOptions());
+services.AddReminders();
+services.AddQuestions();
+services.AddJournal();
 
 services.AddConsoleAdapters();
 services.AddUn();

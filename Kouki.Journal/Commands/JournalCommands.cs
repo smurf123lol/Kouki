@@ -5,7 +5,7 @@ using Kouki.Mugura.Commands;
 using Kouki.Mugura.Handlers;
 using Kouki.Shimi.Context;
 
-namespace Kouki.Kagedama.Commands;
+namespace Kouki.Journal.Commands;
 
 /*
  * Журнал действий и журнал разбора — тоже команды.
@@ -184,7 +184,7 @@ public sealed record LabelClassificationCommand(Guid Id, string? Label = null) :
 
 /// <summary>Ставит метку на запись журнала — единственный путь записи метки.</summary>
 [Command("label_classification", Description = "Размечает запись журнала", Category = CommandCategory.Admin, RequiresConfirmation = false, Example = "разметь запись как add_task")]
-public sealed class LabelClassificationHandler(IClassificationJournal journal, ITaskStore? taskStore = null)
+public sealed class LabelClassificationHandler(IClassificationJournal journal, ITaskFactory taskFactory, ITaskStore? taskStore = null)
     : ICommandHandler<LabelClassificationCommand>
 {
     /// <summary>Предел длины метки.</summary>
@@ -241,7 +241,7 @@ public sealed class LabelClassificationHandler(IClassificationJournal journal, I
                     }
                     else
                     {
-                        TaskRecord created = Kouki.Tasks.TaskFactory.Create(entry.InputText, string.IsNullOrWhiteSpace(entry.Source) ? TaskSources.Dashboard : entry.Source);
+                        TaskRecord created = taskFactory.Create(entry.InputText, string.IsNullOrWhiteSpace(entry.Source) ? TaskSources.Dashboard : entry.Source);
                         await taskStore.AddAsync(created, cancellationToken).ConfigureAwait(false);
                         await journal.LinkToTaskAsync(command.Id, created.Id, cancellationToken).ConfigureAwait(false);
                     }

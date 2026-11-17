@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
-using Kouki.Kagedama;
-using Kouki.Kagedama.Commands;
+using Kouki.Questions;
+using Kouki.Reminders;
+using Kouki.Reminders.Commands;
+using Kouki.Questions.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 using Kouki.Shimi.ServiceAbstractions;

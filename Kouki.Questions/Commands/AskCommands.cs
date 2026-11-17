@@ -6,7 +6,7 @@ using Kouki.Mugura.Handlers;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
 
-namespace Kouki.Kagedama.Commands;
+namespace Kouki.Questions.Commands;
 
 /// <summary>
 /// Вопрос ассистенту.

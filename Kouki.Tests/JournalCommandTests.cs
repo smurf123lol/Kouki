@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
-using Kouki.Kagedama.Commands;
+using Kouki.Reminders.Commands;
+using Kouki.Questions.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 using Kouki.Mugura.DependencyInjection;
@@ -32,6 +34,7 @@ public sealed class JournalCommandTests : IDisposable
         services.AddMugura(typeof(ListActionsHandler).Assembly, typeof(Kouki.Tasks.Commands.ListTasksHandler).Assembly);
         services.AddShimiContext();
         services.AddLogging();
+        services.AddSingleton<ITaskFactory>(new TaskFactoryAdapter());
 
         _provider = services.BuildServiceProvider();
 

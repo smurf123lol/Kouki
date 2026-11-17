@@ -112,7 +112,7 @@ public class CommandRegistryTests
     {
         // Контракт датасета (спека T80 §2): фразы есть у семи голосовых команд,
         // у patch_task и журнальных/админских их нет.
-        var registry = new CommandRegistry(new[] { typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly, typeof(Kouki.Kagedama.Commands.CancelReminderHandler).Assembly });
+        var registry = new CommandRegistry(new[] { typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly, typeof(Kouki.Reminders.Commands.CancelReminderHandler).Assembly, typeof(Kouki.Questions.Commands.AskHandler).Assembly, typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly });
 
         string[] voice =
         [

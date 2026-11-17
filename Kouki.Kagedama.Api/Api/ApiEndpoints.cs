@@ -3,9 +3,11 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
-using Kouki.Kagedama;
+using Kouki.Questions;
+using Kouki.Questions.Commands;
+using Kouki.Reminders.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Kagedama.Contracts;
-using Kouki.Kagedama.Commands;
 using Kouki.Tasks.Commands;
 using Kouki.Kagedama.Data;
 using Kouki.Kagedama.Transport;
@@ -390,6 +392,9 @@ public static class ApiEndpoints
     }
 
     private static IntakeResponse ToResponse(IntakeResult result, double confidenceThreshold)
+        => ApiMapping.ToResponse(result, confidenceThreshold);
+
+    private static IntakeResponse ToResponse(IntakeOutcome result, double confidenceThreshold)
         => ApiMapping.ToResponse(result, confidenceThreshold);
 
     /// <summary>

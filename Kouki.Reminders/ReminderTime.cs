@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace Kouki.Kagedama;
+namespace Kouki.Reminders;
 
 /// <summary>
 /// Разобранное напоминание: срок, повтор и оставшийся текст.

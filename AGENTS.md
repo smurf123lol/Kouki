@@ -21,15 +21,21 @@ Kouki.Yasabi           — понимание фразы: правила, жур
 Kouki.Kagedama.Contracts — интерфейсы данных (без зависимостей вообще)
 Kouki.Kagedama.Data    — SQLite: задачи, журнал, действия, состояние
 Kouki.Tasks            — модуль задач: команды задач, приём фразы, заголовки и теги (`AddTasks()`)
-Kouki.Kagedama         — прикладной слой и регистрация модулей: вопросы, напоминания, журнал,
-                         голос, аудит; ConsoleContextBuilder (конструктор консольных контекстов)
+Kouki.Reminders        — модуль напоминаний: команды напоминаний и разбор времени (`AddReminders()`)
+Kouki.Questions        — модуль вопросов: команда ответа, голосовой приём и аудио (`AddQuestions()`)
+Kouki.Journal          — модуль журнала: команды чтения журналов, разметка и выгрузка датасета (`AddJournal()`)
+Kouki.Kagedama         — только композиция: `KoukiHosting` (AddKoukiCore/InitializeKouki),
+                         `KoukiPaths`, `Transport` (ApiMapping/Responses), `ConsoleContextBuilder`;
+                         предметных команд и регистраций модулей в нём нет
 Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты (composition root: `AddKoukiCore` + `Add<Module>()`)
 ```
 
 Правила: `Contracts` не ссылается ни на что; `Data` и `Yasabi` ссылаются на `Contracts`;
-ядро (`Shimi`, `Mugura`, `Un`, `Adapters.Console`) не знает про задачи; модуль (`Kouki.Tasks`)
-ссылается на ядро, `Contracts` и `Yasabi` (разбор фразы), но не на другой модуль; хосты не содержат
-бизнес-логики — только транспорт, регистрацию модулей и `AddKoukiCore`.
+ядро (`Shimi`, `Mugura`, `Un`, `Adapters.Console`) не знает про предметку; модуль
+(`Kouki.Tasks`, `Kouki.Reminders`, `Kouki.Questions`, `Kouki.Journal`) ссылается на `Shimi`,
+`Mugura` и `Contracts` (а `Kouki.Tasks` ещё и на `Yasabi` — разбор фразы), но не на другой модуль;
+обмен между модулями — только через интерфейсы в `Contracts` (`ITaskIntake`, `ITaskFactory`)
+и DI; хосты не содержат бизнес-логики — только транспорт, регистрацию модулей и `AddKoukiCore`.
 
 ## Граница ядра: Mugura — библиотека, а не приложение
 

@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 
-using Kouki.Kagedama;
+using Kouki.Questions;
+using Kouki.Reminders;
 
 using TaskFactory = Kouki.Tasks.TaskFactory;
 using Kouki.Kagedama.Contracts;

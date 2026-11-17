@@ -1,8 +1,8 @@
 using Kouki.Shimi.ServiceAbstractions;
-using Kouki.Tasks;
+using Kouki.Kagedama.Contracts;
 using Microsoft.Extensions.Logging;
 
-namespace Kouki.Kagedama;
+namespace Kouki.Questions;
 
 /// <summary>
 /// Результат голосового приёма.
@@ -13,7 +13,7 @@ namespace Kouki.Kagedama;
 /// <param name="Error">Почему не получилось, если не получилось.</param>
 public sealed record VoiceIntakeResult(
     TranscriptionResult? Transcription,
-    IntakeResult? Intake,
+    IntakeOutcome? Intake,
     string? AudioPath,
     string? Error);
 
@@ -30,7 +30,7 @@ public sealed record VoiceIntakeResult(
 public sealed class VoiceIntakeService
 {
     private readonly ISpeechTranscriber _transcriber;
-    private readonly TaskIntakeService _intake;
+    private readonly ITaskIntake _intake;
     private readonly IAudioStore? _audioStore;
     private readonly ILogger<VoiceIntakeService> _logger;
 
@@ -43,7 +43,7 @@ public sealed class VoiceIntakeService
     /// <param name="audioStore">Хранилище записей; <c>null</c> — не сохранять.</param>
     public VoiceIntakeService(
         ISpeechTranscriber transcriber,
-        TaskIntakeService intake,
+        ITaskIntake intake,
         ILogger<VoiceIntakeService> logger,
         IAudioStore? audioStore = null)
     {
@@ -128,7 +128,7 @@ public sealed class VoiceIntakeService
 
         // Уверенность распознавания (если модель её отдаёт) кладётся в мету задачи и журнал,
         // но не влияет на маршрут: за смысл отвечает классификатор интента.
-        IntakeResult intake = await _intake.IntakeAsync(
+        IntakeOutcome intake = await _intake.IntakeAsync(
             transcription.Text,
             source,
             cancellationToken,

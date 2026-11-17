@@ -7,7 +7,7 @@ using Kouki.Mugura.Handlers;
 using Kouki.Shimi.Context;
 using Kouki.Mugura.Commands;
 
-namespace Kouki.Kagedama.Commands;
+namespace Kouki.Reminders.Commands;
 
 /// <summary>
 /// Создание напоминания из фразы: время разбирается здесь, текстом остаётся остаток фразы.

@@ -1,6 +1,9 @@
 using Kouki.Kagedama.Api;
-using Kouki.Kagedama.Commands;
-using Kouki.Kagedama;
+using Kouki.Reminders.Commands;
+using Kouki.Questions.Commands;
+using Kouki.Journal.Commands;
+using Kouki.Questions;
+using Kouki.Reminders;
 using Kouki.Kagedama.Data;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.Mugura.Registry;
@@ -373,7 +376,7 @@ public sealed class IntakeTests
 
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddMugura(typeof(Kouki.Tasks.Commands.ListTasksHandler).Assembly, typeof(Kouki.Kagedama.Commands.AddReminderHandler).Assembly);
+            services.AddMugura(typeof(Kouki.Tasks.Commands.ListTasksHandler).Assembly, typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly, typeof(Kouki.Questions.Commands.AskHandler).Assembly);
             services.AddShimiContext();
             services.AddYasabi(options => options.Source = "test");
             services.AddKagedamaData(DatabasePath);

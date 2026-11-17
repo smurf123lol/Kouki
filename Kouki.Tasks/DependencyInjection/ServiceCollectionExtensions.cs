@@ -1,3 +1,4 @@
+using Kouki.Kagedama.Contracts;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.Tasks.Commands;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +32,8 @@ public static class ServiceCollectionExtensions
             AsyncModelTagging = true,
         });
         services.TryAddSingleton<TaskIntakeService>();
+        services.TryAddSingleton<ITaskIntake>(sp => new TaskIntakeAdapter(sp.GetRequiredService<TaskIntakeService>()));
+        services.TryAddSingleton<ITaskFactory>(new TaskFactoryAdapter());
         services.TryAddSingleton<ITaskTitleGenerator>(_ =>
         {
             if (options.IntentLlm is { Enabled: true } llm)

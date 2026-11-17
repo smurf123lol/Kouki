@@ -1,5 +1,7 @@
 using Kouki.Kagedama.Api.Api;
-using Kouki.Kagedama.Commands;
+using Kouki.Reminders.Commands;
+using Kouki.Questions.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Mugura.Registry;
 
 using Microsoft.AspNetCore.Http;

@@ -1,4 +1,4 @@
-namespace Kouki.Kagedama;
+namespace Kouki.Reminders;
 
 /// <summary>
 /// Часовой пояс напоминаний: один на процесс, задаётся настройкой хоста.

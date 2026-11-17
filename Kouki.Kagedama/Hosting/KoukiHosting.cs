@@ -1,9 +1,12 @@
 using System.Reflection;
-using Kouki.Kagedama.Commands;
 using Kouki.Kagedama.Contracts;
+using Kouki.Reminders;
 using Kouki.Kagedama.Data;
 using Kouki.Tasks;
 using Kouki.Tasks.Commands;
+using Kouki.Reminders.Commands;
+using Kouki.Questions.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
@@ -34,7 +37,13 @@ public sealed record KoukiHostSettings
 
     /// <summary>Сборки, где искать команды; по умолчанию — сборки домена (задачи и остальные команды).</summary>
     public IReadOnlyList<Assembly> CommandAssemblies { get; init; } =
-        new[] { typeof(AddTaskHandler).Assembly, typeof(AddReminderHandler).Assembly };
+        new[]
+        {
+            typeof(AddTaskHandler).Assembly,
+            typeof(AddReminderHandler).Assembly,
+            typeof(AskHandler).Assembly,
+            typeof(ListActionsHandler).Assembly,
+        };
 
     /// <summary>Ответчик на вопросы; <c>null</c> или выключенный провайдер — команда <c>ask</c> отвечает заглушкой.</summary>
     public KotaeOptions? Answerer { get; init; }
@@ -154,7 +163,13 @@ public static class KoukiHosting
         ValidateTagModes(settings);
 
         Assembly[] assemblies = settings.CommandAssemblies.Count == 0
-            ? new[] { typeof(AddTaskHandler).Assembly, typeof(AddReminderHandler).Assembly }
+            ? new[]
+            {
+                typeof(AddTaskHandler).Assembly,
+                typeof(AddReminderHandler).Assembly,
+                typeof(AskHandler).Assembly,
+                typeof(ListActionsHandler).Assembly,
+            }
             : settings.CommandAssemblies.ToArray();
 
         services.AddSingleton(settings);
