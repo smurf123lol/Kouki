@@ -681,3 +681,74 @@ textarea { resize: vertical; width: 100%; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
 }
+
+/* ---------- аудит вейк-ворда ---------- */
+
+.wake-card {
+    background: var(--ink-card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 20px;
+    margin-top: 16px;
+    max-width: 800px;
+}
+
+.wake-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    font-size: 13px;
+    margin-bottom: 16px;
+}
+
+.wake-meta-item {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px dashed var(--line);
+    padding-bottom: 4px;
+}
+
+.wake-audio-box {
+    margin: 16px 0;
+}
+
+.wake-audio-box audio {
+    width: 100%;
+}
+
+.wake-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+}
+
+.wake-keys-hint {
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 12px;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--sand-dim);
+}
+
+.wake-keys-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.wake-empty {
+    text-align: center;
+    color: var(--sand-dim);
+    padding: 40px;
+}
+
+.btn-tp { background: #2ea043; color: #fff; }
+.btn-confuser { background: #d29922; color: #fff; }
+.btn-speech { background: #e3b341; color: #000; }
+.btn-noise { background: #1f6feb; color: #fff; }
+.btn-del { background: #f85149; color: #fff; }
+.btn-undo { background: var(--line); color: var(--sand); }
+

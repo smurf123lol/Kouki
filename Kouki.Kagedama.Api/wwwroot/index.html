@@ -6,7 +6,7 @@
     <title>Kouki — журнал задач</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <!-- ?v= — смена URL после деплоя: у части браузеров app.js/styles.css успевают осесть в эвристическом кэше и играют со старым HTML. -->
-    <link rel="stylesheet" href="styles.css?v=2026-11-02.1">
+    <link rel="stylesheet" href="styles.css?v=2026-11-17.1">
 </head>
 <body>
 <div class="spine" aria-hidden="true">こ う き 帳</div>
@@ -166,31 +166,31 @@
         </div>
 
         <div id="wake-content">
-            <div class="card" id="wake-card" style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:20px; margin-top:16px;">
-                <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:10px; font-size:0.9rem; margin-bottom:16px;">
-                    <div style="display:flex; justify-content:space-between; border-bottom:1px dashed var(--border); padding-bottom:4px;"><span class="meta">ID Сэмпла:</span><span id="wake-m-id" class="mono">-</span></div>
-                    <div style="display:flex; justify-content:space-between; border-bottom:1px dashed var(--border); padding-bottom:4px;"><span class="meta">Станция:</span><span id="wake-m-station" class="mono">-</span></div>
-                    <div style="display:flex; justify-content:space-between; border-bottom:1px dashed var(--border); padding-bottom:4px;"><span class="meta">Триггер:</span><span id="wake-m-trigger" class="mono">-</span></div>
-                    <div style="display:flex; justify-content:space-between; border-bottom:1px dashed var(--border); padding-bottom:4px;"><span class="meta">Оценки (L1 / L2):</span><span id="wake-m-scores" class="mono">-</span></div>
-                    <div style="display:flex; justify-content:space-between; border-bottom:1px dashed var(--border); padding-bottom:4px;"><span class="meta">Пороги (L1 / L2):</span><span id="wake-m-thresholds" class="mono">-</span></div>
-                    <div style="display:flex; justify-content:space-between; border-bottom:1px dashed var(--border); padding-bottom:4px;"><span class="meta">Время:</span><span id="wake-m-time" class="mono">-</span></div>
+            <div class="wake-card" id="wake-card">
+                <div class="wake-meta-grid">
+                    <div class="wake-meta-item"><span class="meta">ID Сэмпла:</span><span id="wake-m-id" class="mono">-</span></div>
+                    <div class="wake-meta-item"><span class="meta">Станция:</span><span id="wake-m-station" class="mono">-</span></div>
+                    <div class="wake-meta-item"><span class="meta">Триггер:</span><span id="wake-m-trigger" class="mono">-</span></div>
+                    <div class="wake-meta-item"><span class="meta">Оценки (L1 / L2):</span><span id="wake-m-scores" class="mono">-</span></div>
+                    <div class="wake-meta-item"><span class="meta">Пороги (L1 / L2):</span><span id="wake-m-thresholds" class="mono">-</span></div>
+                    <div class="wake-meta-item"><span class="meta">Время:</span><span id="wake-m-time" class="mono">-</span></div>
                 </div>
 
-                <div style="margin:16px 0;">
-                    <audio id="wake-audio" controls style="width:100%;"></audio>
+                <div class="wake-audio-box">
+                    <audio id="wake-audio" controls></audio>
                 </div>
 
-                <div class="chips" style="gap:10px; margin-top:16px; flex-wrap:wrap;">
-                    <button type="button" class="btn" style="background:#2ea043; color:#fff;" id="wake-btn-tp">[1] True Positive</button>
-                    <button type="button" class="btn" style="background:#d29922; color:#fff;" id="wake-btn-confuser">[2] Confuser</button>
-                    <button type="button" class="btn" style="background:#e3b341; color:#000;" id="wake-btn-speech">[3] Speech Neg</button>
-                    <button type="button" class="btn" style="background:#1f6feb; color:#fff;" id="wake-btn-noise">[4] Noise</button>
-                    <button type="button" class="btn" style="background:#f85149; color:#fff;" id="wake-btn-del">[Del] Discard</button>
-                    <button type="button" class="btn" id="wake-btn-undo">[Z] Отмена</button>
+                <div class="wake-actions">
+                    <button type="button" class="btn btn-tp" id="wake-btn-tp">[1] True Positive</button>
+                    <button type="button" class="btn btn-confuser" id="wake-btn-confuser">[2] Confuser</button>
+                    <button type="button" class="btn btn-speech" id="wake-btn-speech">[3] Speech Neg</button>
+                    <button type="button" class="btn btn-noise" id="wake-btn-noise">[4] Noise</button>
+                    <button type="button" class="btn btn-del" id="wake-btn-del">[Del] Discard</button>
+                    <button type="button" class="btn btn-undo" id="wake-btn-undo">[Z] Отмена</button>
                 </div>
 
-                <div style="background:#0d1117; border:1px solid var(--border); border-radius:6px; padding:12px; margin-top:16px; font-size:0.85rem;">
-                    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+                <div class="wake-keys-hint">
+                    <div class="wake-keys-grid">
                         <div><kbd>Space</kbd> Play / Pause</div>
                         <div><kbd>1</kbd> True Positive («эй гин»)</div>
                         <div><kbd>2</kbd> Confuser («агин», «один»)</div>
@@ -201,7 +201,7 @@
                     </div>
                 </div>
             </div>
-            <div id="wake-empty" class="empty-state" hidden style="text-align:center; color:var(--muted); padding:40px;">
+            <div id="wake-empty" class="wake-empty" hidden>
                 <h3>Очередь аудита вейк-ворда пуста!</h3>
                 <p>Все сэмплы проверены или ещё не поступили со станции.</p>
             </div>
@@ -361,6 +361,6 @@
     <span class="meta">token: localStorage</span>
 </footer>
 
-<script src="app.js?v=2026-11-02.1"></script>
+<script src="app.js?v=2026-11-17.1"></script>
 </body>
 </html>

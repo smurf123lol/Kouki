@@ -256,7 +256,7 @@ app.Use(async (context, next) =>
     headers["Referrer-Policy"] = "no-referrer";
     headers["X-Frame-Options"] = "DENY";
     headers["Content-Security-Policy"] =
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+        "default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' blob:; img-src 'self' data:; " +
         "connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; " +
         "frame-ancestors 'none'; object-src 'none'";
     await next(context);
