@@ -6,7 +6,7 @@
     <title>Kouki — журнал задач</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <!-- ?v= — смена URL после деплоя: у части браузеров app.js/styles.css успевают осесть в эвристическом кэше и играют со старым HTML. -->
-    <link rel="stylesheet" href="styles.css?v=2026-11-17.1">
+    <link rel="stylesheet" href="styles.css?v=2026-11-17.2">
 </head>
 <body>
 <div class="spine" aria-hidden="true">こ う き 帳</div>
@@ -277,8 +277,8 @@
             <span class="meta">одна строка на каждое действие</span>
             <span class="meta" id="actions-meta"></span>
         </div>
-        <div class="actions-search-bar" style="margin-bottom: 12px;">
-            <input type="search" id="actions-search" placeholder="Поиск по действиям (команда, интент, текст, ошибка)..." style="width: 100%; max-width: 480px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); color: inherit; font-size: 13px;">
+        <div class="actions-search-bar">
+            <input type="search" id="actions-search" class="actions-search-input" placeholder="Поиск по действиям (команда, интент, текст, ошибка)...">
         </div>
         <div class="table-wrap">
             <table class="grid" id="actions-table">
@@ -322,7 +322,7 @@
             </div>
         </div>
 
-        <div class="section-title" style="margin-top:20px">По эндпоинтам</div>
+        <div class="section-title section-title-spaced">По эндпоинтам</div>
         <div class="table-wrap">
             <table class="grid" id="telemetry-endpoints-table">
                 <thead>
@@ -334,7 +334,7 @@
             </table>
         </div>
 
-        <div class="section-title" style="margin-top:20px">По источникам</div>
+        <div class="section-title section-title-spaced">По источникам</div>
         <div class="table-wrap">
             <table class="grid" id="telemetry-sources-table">
                 <thead>
@@ -361,6 +361,6 @@
     <span class="meta">token: localStorage</span>
 </footer>
 
-<script src="app.js?v=2026-11-17.1"></script>
+<script src="app.js?v=2026-11-17.2"></script>
 </body>
 </html>

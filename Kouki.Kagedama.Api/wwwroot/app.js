@@ -982,13 +982,23 @@ async function loadWake() {
             const queue = await api('/api/v1/telemetry/review-queue?limit=50');
             state.wakeQueue = Array.isArray(queue) ? queue : [];
         }
-        await renderWakeSample();
+        if (!state.wakeCurrent) {
+            await renderWakeSample();
+        }
     } catch (error) {
         $('wake-meta').textContent = 'Ошибка загрузки: ' + error.message;
     }
 }
 
 async function renderWakeSample() {
+    if (!state.wakeQueue || state.wakeQueue.length === 0) {
+        try {
+            const queue = await api('/api/v1/telemetry/review-queue?limit=50');
+            state.wakeQueue = Array.isArray(queue) ? queue : [];
+        } catch {
+            state.wakeQueue = [];
+        }
+    }
     if (!state.wakeQueue || state.wakeQueue.length === 0) {
         state.wakeCurrent = null;
         $('wake-card').hidden = true;
@@ -1027,6 +1037,7 @@ async function classifyWake(label) {
     if (!state.wakeCurrent) return;
     const sampleId = state.wakeCurrent.sampleId;
     state.wakeLastId = sampleId;
+    state.wakeCurrent = null;
     try {
         await api('/api/v1/telemetry/classify/' + encodeURIComponent(sampleId), {
             method: 'POST',
@@ -1048,6 +1059,7 @@ async function undoWake() {
             method: 'POST',
         });
         state.wakeLastId = null;
+        state.wakeCurrent = null;
         state.wakeQueue = [];
         await loadWake();
     } catch (e) {
