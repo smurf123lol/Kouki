@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Kouki.Kagedama.Contracts;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Kouki.Kagedama.Api.Services;
 
@@ -27,13 +28,14 @@ public sealed class WakeTelemetryVadWorker : BackgroundService
         IWakeTelemetryStore store,
         Channel<string> channel,
         ILogger<WakeTelemetryVadWorker> logger,
+        IOptions<KoukiServerOptions>? options = null,
         string? baseStoragePath = null,
         string? vadModelPath = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _channel = channel ?? throw new ArgumentNullException(nameof(channel));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _baseStoragePath = baseStoragePath ?? Path.Combine(Directory.GetCurrentDirectory(), "data", "telemetry_harvested");
+        _baseStoragePath = baseStoragePath ?? options?.Value.TelemetryDirectory ?? Path.Combine(Directory.GetCurrentDirectory(), "data", "telemetry_harvested");
         _vadModelPath = vadModelPath;
     }
 

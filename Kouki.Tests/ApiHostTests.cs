@@ -76,6 +76,7 @@ public sealed class ApiHostFixture : IAsyncLifetime
         {
             DatabasePath = DatabasePath,
             AudioDirectory = AudioDirectory,
+            TelemetryDirectory = Path.Combine(_directory, "telemetry"),
             Token = Token,
             MaxTextLength = 2000,
             TagMode = TagModes.Extract,

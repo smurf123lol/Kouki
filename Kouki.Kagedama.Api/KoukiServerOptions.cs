@@ -54,6 +54,9 @@ public sealed class KoukiServerOptions
     /// <summary>Каталог для аудиозаписей.</summary>
     public string AudioDirectory { get; set; } = "audio";
 
+    /// <summary>Каталог для хранения телеметрии вейк-ворда (сэмплы, аудио).</summary>
+    public string TelemetryDirectory { get; set; } = "telemetry";
+
     /// <summary>
     /// Срок хранения аудиозаписей в днях. По умолчанию 30.
     /// <c>0</c> или отрицательное значение — не удалять по возрасту (удаление по разметке остаётся).

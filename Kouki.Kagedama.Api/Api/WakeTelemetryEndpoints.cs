@@ -12,7 +12,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Kouki.Kagedama.Api.Api;
 
@@ -32,7 +34,8 @@ public static class WakeTelemetryEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        string storagePath = baseStoragePath ?? Path.Combine(Directory.GetCurrentDirectory(), "data", "telemetry_harvested");
+        IOptions<KoukiServerOptions>? options = endpoints.ServiceProvider.GetService<IOptions<KoukiServerOptions>>();
+        string storagePath = baseStoragePath ?? options?.Value.TelemetryDirectory ?? Path.Combine(Directory.GetCurrentDirectory(), "data", "telemetry_harvested");
 
         RouteGroupBuilder api = endpoints.MapGroup(string.Empty).RequireRateLimiting("api");
 
