@@ -14,7 +14,9 @@ using Microsoft.Extensions.Options;
 using System.Text.Json.Nodes;
 
 using Kouki.Kagedama.Contracts;
+using Kouki.Tasks;
 
+using Kouki.Tasks.Commands;
 namespace Kouki.Tests;
 
 /// <summary>Проверки сервера: приём фраз, команды над задачами, журнал распознавания.</summary>
@@ -371,7 +373,7 @@ public sealed class IntakeTests
 
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddMugura(typeof(ListTasksHandler).Assembly);
+            services.AddMugura(typeof(Kouki.Tasks.Commands.ListTasksHandler).Assembly, typeof(Kouki.Kagedama.Commands.AddReminderHandler).Assembly);
             services.AddShimiContext();
             services.AddYasabi(options => options.Source = "test");
             services.AddKagedamaData(DatabasePath);

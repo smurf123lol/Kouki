@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 
 using Kouki.Kagedama;
-using TaskFactory = Kouki.Kagedama.TaskFactory;
+using TaskFactory = Kouki.Tasks.TaskFactory;
 using Kouki.Kagedama.Api;
 using Kouki.Kagedama.Api.Api;
 using Kouki.Kagedama.Api.Auth;
@@ -25,6 +25,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using Kouki.Tasks;
+using Kouki.Tasks.Commands;
+using Kouki.Tasks.DependencyInjection;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -97,13 +100,15 @@ public sealed class ApiHostFixture : IAsyncLifetime
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<ICommandConfirmation, ApiCommandConfirmation>();
 
-        builder.Services.AddKoukiCore(new KoukiHostSettings
+        KoukiHostSettings hostSettings = new()
         {
             DatabasePath = DatabasePath,
             ConfidenceThreshold = 0.75,
             DefaultSource = TaskSources.Api,
             TagMode = TagModes.Extract,
-        });
+        };
+        builder.Services.AddKoukiCore(hostSettings);
+        builder.Services.AddTasks(hostSettings.ToTaskModuleOptions());
 
         // Консольные адаптеры нужны InitializeKouki: контекст по умолчанию берёт из них
         // IFileSystem и ITerminal — без регистрации контекст не собрать.

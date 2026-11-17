@@ -1,4 +1,4 @@
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Интенты, которые сессия может назвать сама (станция: «Записать» / «Спросить»).

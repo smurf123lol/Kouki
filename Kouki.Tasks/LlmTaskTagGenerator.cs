@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Извлечение тегов задачи через локальную LLM (OpenAI-совместимый эндпоинт).

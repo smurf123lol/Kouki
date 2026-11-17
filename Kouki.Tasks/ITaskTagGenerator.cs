@@ -1,4 +1,4 @@
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Генератор автотегов для задачи на основе заголовка и исходного текста.

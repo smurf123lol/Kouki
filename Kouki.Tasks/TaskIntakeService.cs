@@ -1,14 +1,13 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
-using Kouki.Kagedama.Commands;
-using Kouki.Kagedama.Data;
+using Kouki.Tasks.Commands;
 using Kouki.Shimi.Context;
 using Kouki.Yasabi;
 
 using Kouki.Kagedama.Contracts;
 
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Результат приёма фразы.
@@ -278,7 +277,7 @@ public sealed class TaskIntakeService
         {
             string stateKey = $"dialogue:last:{source.Trim()}";
             var lastTurn = await context.StateStore.GetAsync<LastDialogueTurn>(stateKey, cancellationToken).ConfigureAwait(false);
-            if (lastTurn is not null && DateTimeOffset.UtcNow - lastTurn.At <= AskHandler.DialogueTtl)
+            if (lastTurn is not null && DateTimeOffset.UtcNow - lastTurn.At <= LastDialogueTurn.Ttl)
             {
                 dialogueQuestion = lastTurn.Question;
                 dialogueAnswer = lastTurn.Answer;

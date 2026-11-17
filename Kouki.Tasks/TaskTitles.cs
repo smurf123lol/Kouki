@@ -1,4 +1,4 @@
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Правила заголовка задачи: одна фраза — один заголовок, длинные обрезаются.

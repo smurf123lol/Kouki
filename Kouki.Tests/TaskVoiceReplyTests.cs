@@ -3,16 +3,17 @@ using Microsoft.Data.Sqlite;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 
+using Kouki.Tasks.Commands;
 namespace Kouki.Tests;
 
-using CmdAddTaskCommand = Kouki.Kagedama.Commands.AddTaskCommand;
-using CmdAddTaskHandler = Kouki.Kagedama.Commands.AddTaskHandler;
-using CmdListTasksCommand = Kouki.Kagedama.Commands.ListTasksCommand;
-using CmdListTasksHandler = Kouki.Kagedama.Commands.ListTasksHandler;
-using CmdCompleteTaskCommand = Kouki.Kagedama.Commands.CompleteTaskCommand;
-using CmdCompleteTaskHandler = Kouki.Kagedama.Commands.CompleteTaskHandler;
-using CmdPatchTaskCommand = Kouki.Kagedama.Commands.PatchTaskCommand;
-using CmdPatchTaskHandler = Kouki.Kagedama.Commands.PatchTaskHandler;
+using CmdAddTaskCommand = Kouki.Tasks.Commands.AddTaskCommand;
+using CmdAddTaskHandler = Kouki.Tasks.Commands.AddTaskHandler;
+using CmdListTasksCommand = Kouki.Tasks.Commands.ListTasksCommand;
+using CmdListTasksHandler = Kouki.Tasks.Commands.ListTasksHandler;
+using CmdCompleteTaskCommand = Kouki.Tasks.Commands.CompleteTaskCommand;
+using CmdCompleteTaskHandler = Kouki.Tasks.Commands.CompleteTaskHandler;
+using CmdPatchTaskCommand = Kouki.Tasks.Commands.PatchTaskCommand;
+using CmdPatchTaskHandler = Kouki.Tasks.Commands.PatchTaskHandler;
 
 /// <summary>
 /// Тесты T88: голосовые ответы (поле answer) на действия с задачами.

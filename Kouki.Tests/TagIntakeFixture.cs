@@ -1,6 +1,7 @@
 using Kouki.Kagedama;
 using Kouki.Kagedama.Commands;
 using Kouki.Kagedama.Contracts;
+using Kouki.Tasks;
 using Kouki.Kagedama.Data;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.Shimi.Context;
@@ -9,6 +10,7 @@ using Kouki.Yasabi;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
+using Kouki.Tasks.Commands;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -39,7 +41,7 @@ internal sealed class TagIntakeFixture : IDisposable
         services.AddLogging();
         // PingHandler больше не в отдельной сборке (T133): он в Kouki.Tests, где живут и тестовые
         // хендлеры, поэтому вместе с Kouki.Kagedama вышел бы дубль имён команд.
-        services.AddMugura(typeof(ListTasksHandler).Assembly);
+        services.AddMugura(typeof(Kouki.Tasks.Commands.ListTasksHandler).Assembly, typeof(Kouki.Kagedama.Commands.AddReminderHandler).Assembly);
         services.AddShimiContext();
 
         // Свой классификатор регистрируем до AddYasabi: там TryAddSingleton, первый и побеждает.
@@ -92,7 +94,7 @@ internal sealed class TagIntakeFixture : IDisposable
     /// <summary>Создаёт задачу в обход команд — когда тест проверяет чтение, а не приём.</summary>
     public async Task<TaskRecord> NewTaskAsync(string title, params string[] tags)
     {
-        TaskRecord task = Kouki.Kagedama.TaskFactory.Create(title, TaskSources.Api);
+        TaskRecord task = Kouki.Tasks.TaskFactory.Create(title, TaskSources.Api);
         await Store.AddAsync(task);
         if (tags.Length > 0)
         {

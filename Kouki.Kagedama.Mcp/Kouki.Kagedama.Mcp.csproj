@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Kouki.Kagedama\Kouki.Kagedama.csproj" />
+    <ProjectReference Include="..\Kouki.Tasks\Kouki.Tasks.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Data\Kouki.Kagedama.Data.csproj" />
     <ProjectReference Include="..\Kouki.Mugura\Kouki.Mugura.csproj" />
     <ProjectReference Include="..\Kouki.Un\Kouki.Un.csproj" />

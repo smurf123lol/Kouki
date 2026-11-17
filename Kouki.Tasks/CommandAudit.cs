@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Kouki.Kagedama.Contracts;
 
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Запись в журнал действий из команд, которые вызывают не через приём фразы

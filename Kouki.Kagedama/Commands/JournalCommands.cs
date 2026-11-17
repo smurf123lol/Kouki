@@ -241,7 +241,7 @@ public sealed class LabelClassificationHandler(IClassificationJournal journal, I
                     }
                     else
                     {
-                        TaskRecord created = TaskFactory.Create(entry.InputText, string.IsNullOrWhiteSpace(entry.Source) ? TaskSources.Dashboard : entry.Source);
+                        TaskRecord created = Kouki.Tasks.TaskFactory.Create(entry.InputText, string.IsNullOrWhiteSpace(entry.Source) ? TaskSources.Dashboard : entry.Source);
                         await taskStore.AddAsync(created, cancellationToken).ConfigureAwait(false);
                         await journal.LinkToTaskAsync(command.Id, created.Id, cancellationToken).ConfigureAwait(false);
                     }

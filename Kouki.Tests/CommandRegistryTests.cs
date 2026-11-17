@@ -4,6 +4,7 @@ using Kouki.Mugura.DependencyInjection;
 using Kouki.Mugura.Registry;
 using Microsoft.Extensions.DependencyInjection;
 
+using Kouki.Tasks.Commands;
 namespace Kouki.Tests;
 
 public class CommandRegistryTests
@@ -111,7 +112,7 @@ public class CommandRegistryTests
     {
         // Контракт датасета (спека T80 §2): фразы есть у семи голосовых команд,
         // у patch_task и журнальных/админских их нет.
-        var registry = new CommandRegistry(new[] { typeof(Kouki.Kagedama.Commands.AddTaskHandler).Assembly });
+        var registry = new CommandRegistry(new[] { typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly, typeof(Kouki.Kagedama.Commands.CancelReminderHandler).Assembly });
 
         string[] voice =
         [

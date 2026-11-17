@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
 
+using Kouki.Tasks.Commands;
 namespace Kouki.Tests;
 
 /// <summary>Команда-эхо: проверяет, что аргументы реально доходят до хендлера.</summary>

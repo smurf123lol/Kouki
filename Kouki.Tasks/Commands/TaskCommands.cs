@@ -6,7 +6,7 @@ using Kouki.Shimi.Context;
 
 using Kouki.Kagedama.Contracts;
 
-namespace Kouki.Kagedama.Commands;
+namespace Kouki.Tasks.Commands;
 
 /// <summary>
 /// Запрос на создание задачи.

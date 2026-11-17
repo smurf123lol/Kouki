@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Kouki.Kagedama.Contracts;
+using Kouki.Tasks;
 using Kouki.Yasabi;
 
 namespace Kouki.Kagedama.Transport;

@@ -2,6 +2,8 @@ using System.Reflection;
 using Kouki.Kagedama.Commands;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
+using Kouki.Tasks;
+using Kouki.Tasks.Commands;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
@@ -30,8 +32,9 @@ public sealed record KoukiHostSettings
     /// <summary>Источник фраз, если запрос его не указал, см. <see cref="TaskSources"/>.</summary>
     public string DefaultSource { get; init; } = TaskSources.Api;
 
-    /// <summary>Сборки, где искать команды; по умолчанию — сборка домена.</summary>
-    public IReadOnlyList<Assembly> CommandAssemblies { get; init; } = new[] { typeof(AddTaskHandler).Assembly };
+    /// <summary>Сборки, где искать команды; по умолчанию — сборки домена (задачи и остальные команды).</summary>
+    public IReadOnlyList<Assembly> CommandAssemblies { get; init; } =
+        new[] { typeof(AddTaskHandler).Assembly, typeof(AddReminderHandler).Assembly };
 
     /// <summary>Ответчик на вопросы; <c>null</c> или выключенный провайдер — команда <c>ask</c> отвечает заглушкой.</summary>
     public KotaeOptions? Answerer { get; init; }
@@ -72,6 +75,20 @@ public sealed record KoukiHostSettings
     /// </summary>
     public IReadOnlyDictionary<string, string> TagModeBySource { get; init; } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Настройки модуля задач, собранные из общих настроек хоста:
+    /// хосту не нужно повторять их при вызове <c>AddTasks</c>.
+    /// </summary>
+    /// <returns>Настройки модуля задач.</returns>
+    public TaskModuleOptions ToTaskModuleOptions() => new()
+    {
+        ConfidenceThreshold = ConfidenceThreshold,
+        DefaultSource = DefaultSource,
+        TagMode = TagMode,
+        TagModeBySource = TagModeBySource,
+        IntentLlm = IntentLlm,
+    };
 }
 
 /// <summary>
@@ -137,7 +154,7 @@ public static class KoukiHosting
         ValidateTagModes(settings);
 
         Assembly[] assemblies = settings.CommandAssemblies.Count == 0
-            ? new[] { typeof(AddTaskHandler).Assembly }
+            ? new[] { typeof(AddTaskHandler).Assembly, typeof(AddReminderHandler).Assembly }
             : settings.CommandAssemblies.ToArray();
 
         services.AddSingleton(settings);
@@ -168,35 +185,8 @@ public static class KoukiHosting
                 }
             }
         });
-        services.AddSingleton(new IntakeOptions
-        {
-            ConfidenceThreshold = settings.ConfidenceThreshold,
-            DefaultSource = settings.DefaultSource,
-            TagMode = settings.TagMode,
-            TagModeBySource = settings.TagModeBySource,
-            AsyncModelTagging = true,
-        });
-        services.AddSingleton<TaskIntakeService>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(_ => ReminderTimeZones.Resolve(settings.TimeZone));
-        services.TryAddSingleton<ITaskTitleGenerator>(sp =>
-        {
-            if (settings.IntentLlm is { Enabled: true } llm)
-            {
-                return new LlmTaskTitleGenerator(new HttpClient(), llm.Endpoint, llm.Model, RuleTaskTitleGenerator.Instance);
-            }
-
-            return RuleTaskTitleGenerator.Instance;
-        });
-        services.TryAddSingleton<ITaskTagGenerator>(sp =>
-        {
-            if (settings.IntentLlm is { Enabled: true } llm)
-            {
-                return new LlmTaskTagGenerator(new HttpClient(), llm.Endpoint, llm.Model);
-            }
-
-            return NullTaskTagGenerator.Instance;
-        });
 
         // Ответчик подключается всегда: без ключа это DisabledAnswerer, и в
         // диагностике видно причину, а команда ask отвечает заглушкой.

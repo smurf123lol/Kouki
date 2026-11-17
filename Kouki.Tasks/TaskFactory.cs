@@ -1,6 +1,6 @@
 using Kouki.Kagedama.Contracts;
 
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Единственное место, где из фразы рождается запись задачи.

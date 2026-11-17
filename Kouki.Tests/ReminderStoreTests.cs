@@ -1,6 +1,7 @@
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 
+using Kouki.Tasks;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -122,7 +123,7 @@ public sealed class ReminderStoreTests : IDisposable
     {
         // Внешний ключ task_id ссылается на tasks: карточку надо создать заранее.
         var tasks = new SqliteTaskStore(Path.Combine(_directory, "kouki.sqlite"));
-        TaskRecord task = Kouki.Kagedama.TaskFactory.Create("проверить отчёт", TaskSources.Dashboard);
+        TaskRecord task = Kouki.Tasks.TaskFactory.Create("проверить отчёт", TaskSources.Dashboard);
         await tasks.AddAsync(task, CancellationToken.None);
 
         ReminderRecord added = await _store.AddAsync(

@@ -1,4 +1,4 @@
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Отсев шумовых «транскриптов» распознавания.

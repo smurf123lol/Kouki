@@ -23,6 +23,7 @@
     <ProjectReference Include="..\Kouki.Kagedama.Mcp\Kouki.Kagedama.Mcp.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Data\Kouki.Kagedama.Data.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama\Kouki.Kagedama.csproj" />
+    <ProjectReference Include="..\Kouki.Tasks\Kouki.Tasks.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Bot\Kouki.Kagedama.Bot.csproj" />
     <ProjectReference Include="..\Kouki.Kotae\Kouki.Kotae.csproj" />
     <ProjectReference Include="..\Kouki.Mugura\Kouki.Mugura.csproj" />

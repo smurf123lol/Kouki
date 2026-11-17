@@ -2,9 +2,11 @@ using Kouki.Kagedama;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 using System.Text.Json.Nodes;
-using RealAddTaskHandler = Kouki.Kagedama.Commands.AddTaskHandler;
-using RealAddTaskCommand = Kouki.Kagedama.Commands.AddTaskCommand;
+using RealAddTaskHandler = Kouki.Tasks.Commands.AddTaskHandler;
+using RealAddTaskCommand = Kouki.Tasks.Commands.AddTaskCommand;
 
+using Kouki.Tasks;
+using Kouki.Tasks.Commands;
 namespace Kouki.Tests;
 
 public sealed class TaskTitleGenerationTests : IDisposable

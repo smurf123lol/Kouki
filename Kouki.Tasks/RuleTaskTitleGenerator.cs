@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Быстрый генератор заголовка на правилах (регулярных выражениях):

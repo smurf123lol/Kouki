@@ -1,4 +1,4 @@
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Отказ приёма, у которого есть код для хоста: HTTP и MCP отвечают на него 400, а не 500.

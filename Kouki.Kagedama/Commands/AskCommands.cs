@@ -22,14 +22,6 @@ public record AskCommand(
     string? Source = null) : ICommand;
 
 /// <summary>
-/// Запись одного хода диалога для хранения в <see cref="IStateStore"/>.
-/// </summary>
-/// <param name="Question">Вопрос пользователя.</param>
-/// <param name="Answer">Ответ модели.</param>
-/// <param name="At">Время ответа (UTC).</param>
-public sealed record LastDialogueTurn(string Question, string Answer, DateTimeOffset At);
-
-/// <summary>
 /// Отвечает на вопрос через <see cref="IAnswerer"/>.
 /// </summary>
 /// <remarks>
@@ -47,9 +39,6 @@ public sealed record LastDialogueTurn(string Question, string Answer, DateTimeOf
     PhrasesFile = "Phrases/ask.txt")]
 public sealed class AskHandler(IAnswerer? answerer = null) : ICommandHandler<AskCommand>
 {
-    /// <summary>Срок годности памяти предыдущего хода диалога.</summary>
-    public static readonly TimeSpan DialogueTtl = TimeSpan.FromMinutes(10);
-
     /// <summary>Текст заглушки: он же попадает в задачу как ответ, если модели нет.</summary>
     public const string StubAnswer =
         "Отвечать на вопросы я пока не умею: вопрос сохранён и попал в разбор. " +
@@ -80,7 +69,7 @@ public sealed class AskHandler(IAnswerer? answerer = null) : ICommandHandler<Ask
         {
             string stateKey = $"dialogue:last:{command.Source.Trim()}";
             var lastTurn = await context.StateStore.GetAsync<LastDialogueTurn>(stateKey, cancellationToken).ConfigureAwait(false);
-            if (lastTurn is not null && DateTimeOffset.UtcNow - lastTurn.At <= DialogueTtl)
+            if (lastTurn is not null && DateTimeOffset.UtcNow - lastTurn.At <= LastDialogueTurn.Ttl)
             {
                 dialogueFound = true;
                 answerContext = new AnswerContext(lastTurn.Question, lastTurn.Answer);

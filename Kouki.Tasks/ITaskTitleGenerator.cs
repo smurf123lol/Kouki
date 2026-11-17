@@ -1,4 +1,4 @@
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Генератор чистого заголовка задачи: отделяет заголовок от рамок императива и instruct-слов.

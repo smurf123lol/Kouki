@@ -3,6 +3,8 @@ using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
+using Kouki.Tasks;
+using Kouki.Tasks.DependencyInjection;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -69,6 +71,7 @@ public sealed class TagModeTests
 
         var services = new ServiceCollection();
         services.AddKoukiCore(settings);
+        services.AddTasks(settings.ToTaskModuleOptions());
 
         using ServiceProvider provider = services.BuildServiceProvider();
         IntakeOptions options = provider.GetRequiredService<IntakeOptions>();

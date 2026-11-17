@@ -1,6 +1,6 @@
 using Kouki.Kagedama.Contracts;
 
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Проверенный запрос на приём фразы: всё, что нужно <see cref="TaskIntakeService"/>.

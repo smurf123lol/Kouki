@@ -8,6 +8,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
+using Kouki.Tasks;
 namespace Kouki.Tests;
 
 public sealed class QuestionFollowupAndActionSearchTests : IDisposable

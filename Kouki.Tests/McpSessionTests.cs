@@ -9,6 +9,8 @@ using Kouki.Adapters.Console.DependencyInjection;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
+using Kouki.Tasks;
+using Kouki.Tasks.DependencyInjection;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -30,11 +32,13 @@ public sealed class McpSessionTests : IDisposable
         services.AddLogging();
         // Адаптеры консоли — то же, что получает настоящий MCP-хост: контексту нужны файлы и терминал.
         services.AddConsoleAdapters();
-        services.AddKoukiCore(new KoukiHostSettings
+        KoukiHostSettings hostSettings = new()
         {
             DatabasePath = Path.Combine(_directory, "kouki.sqlite"),
             DefaultSource = TaskSources.Mcp,
-        });
+        };
+        services.AddKoukiCore(hostSettings);
+        services.AddTasks(hostSettings.ToTaskModuleOptions());
 
         _provider = services.BuildServiceProvider();
         KoukiHosting.InitializeKouki(_provider, "mcp");

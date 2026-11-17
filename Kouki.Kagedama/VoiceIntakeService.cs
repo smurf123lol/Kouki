@@ -1,4 +1,5 @@
 using Kouki.Shimi.ServiceAbstractions;
+using Kouki.Tasks;
 using Microsoft.Extensions.Logging;
 
 namespace Kouki.Kagedama;

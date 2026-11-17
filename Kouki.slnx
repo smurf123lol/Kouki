@@ -18,6 +18,7 @@
   <Project Path="Kouki.Mugura/Kouki.Mugura.csproj" />
   <Project Path="Kouki.Un/Kouki.Un.csproj" />
   <Project Path="Kouki.Yasabi/Kouki.Yasabi.csproj" />
+  <Project Path="Kouki.Tasks/Kouki.Tasks.csproj" />
   <Project Path="Shimi/Shimi.csproj" />
   <Project Path="Adapters.Console/Kouki.Adapters.Console.csproj" />
 </Solution>

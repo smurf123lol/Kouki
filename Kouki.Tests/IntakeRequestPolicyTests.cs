@@ -1,6 +1,7 @@
 using Kouki.Kagedama;
 using Kouki.Kagedama.Contracts;
 
+using Kouki.Tasks;
 namespace Kouki.Tests;
 
 /// <summary>

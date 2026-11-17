@@ -7,6 +7,7 @@ using Kouki.Shimi.DependencyInjection;
 using Kouki.Shimi.ServiceAbstractions;
 using Microsoft.Extensions.DependencyInjection;
 
+using Kouki.Tasks;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -28,7 +29,7 @@ public sealed class JournalCommandTests : IDisposable
 
         var services = new ServiceCollection();
         services.AddKagedamaData(databasePath);
-        services.AddMugura(typeof(ListActionsHandler).Assembly);
+        services.AddMugura(typeof(ListActionsHandler).Assembly, typeof(Kouki.Tasks.Commands.ListTasksHandler).Assembly);
         services.AddShimiContext();
         services.AddLogging();
 
@@ -47,7 +48,7 @@ public sealed class JournalCommandTests : IDisposable
     public async Task List_actions_returns_rows_and_filters_by_task()
     {
         var tasks = _provider.GetRequiredService<ITaskStore>();
-        TaskRecord task = Kouki.Kagedama.TaskFactory.Create("купить хлеб", TaskSources.Station);
+        TaskRecord task = Kouki.Tasks.TaskFactory.Create("купить хлеб", TaskSources.Station);
         await tasks.AddAsync(task, CancellationToken.None);
         Guid taskId = task.Id;
 
@@ -206,7 +207,7 @@ public sealed class JournalCommandTests : IDisposable
         var journal = _provider.GetRequiredService<IClassificationJournal>();
         var taskStore = _provider.GetRequiredService<ITaskStore>();
 
-        TaskRecord task = Kouki.Kagedama.TaskFactory.Create("проверить теги", TaskSources.Station);
+        TaskRecord task = Kouki.Tasks.TaskFactory.Create("проверить теги", TaskSources.Station);
         task.Status = TaskStatuses.NeedsReview;
         await taskStore.AddAsync(task);
 
@@ -241,7 +242,7 @@ public sealed class JournalCommandTests : IDisposable
     {
         // C-11: HTTP читал одну задачу напрямую. Теперь есть команда — проверяем оба исхода.
         var store = _provider.GetRequiredService<ITaskStore>();
-        TaskRecord task = Kouki.Kagedama.TaskFactory.Create("позвонить маме", TaskSources.Api);
+        TaskRecord task = Kouki.Tasks.TaskFactory.Create("позвонить маме", TaskSources.Api);
         await store.AddAsync(task, CancellationToken.None);
 
         JsonNode? found = await _router.RouteAsync("get_task", new JsonObject { ["taskId"] = task.Id.ToString() });

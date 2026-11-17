@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Kouki.Kagedama;
+namespace Kouki.Tasks;
 
 /// <summary>
 /// Грубая оценка языка по алфавиту: нужна не для перевода, а чтобы помечать

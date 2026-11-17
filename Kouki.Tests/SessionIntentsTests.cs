@@ -1,5 +1,6 @@
 using Kouki.Kagedama;
 
+using Kouki.Tasks;
 namespace Kouki.Tests;
 
 /// <summary>

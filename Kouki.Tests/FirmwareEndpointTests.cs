@@ -27,6 +27,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using Kouki.Tasks;
+using Kouki.Tasks.DependencyInjection;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -246,11 +248,13 @@ public sealed class FirmwareEndpointTests
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddSingleton<ICommandConfirmation, ApiCommandConfirmation>();
 
-            builder.Services.AddKoukiCore(new KoukiHostSettings
+            KoukiHostSettings hostSettings = new()
             {
                 DatabasePath = dbPath,
                 DefaultSource = TaskSources.Api,
-            });
+            };
+            builder.Services.AddKoukiCore(hostSettings);
+            builder.Services.AddTasks(hostSettings.ToTaskModuleOptions());
             builder.Services.AddConsoleAdapters();
             builder.Services.AddUn();
             builder.Services.AddSingleton<ISpeechTranscriber, TestTranscriber>();

@@ -5,6 +5,7 @@ using Kouki.Kagedama.Data;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
+using Kouki.Tasks;
 namespace Kouki.Tests;
 
 public sealed class QuestionStoreTests : IDisposable
@@ -102,7 +103,7 @@ public sealed class QuestionStoreTests : IDisposable
     public async Task Link_task_updates_task_id()
     {
         var taskStore = new SqliteTaskStore(_session);
-        var task = Kouki.Kagedama.TaskFactory.Create("Починить кран", "test");
+        var task = Kouki.Tasks.TaskFactory.Create("Починить кран", "test");
         await taskStore.AddAsync(task);
 
         var record = new QuestionRecord(

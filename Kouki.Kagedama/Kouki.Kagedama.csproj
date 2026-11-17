@@ -26,6 +26,7 @@
     <ProjectReference Include="..\Kouki.Yasabi\Kouki.Yasabi.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Data\Kouki.Kagedama.Data.csproj" />
     <ProjectReference Include="..\Kouki.Kotae\Kouki.Kotae.csproj" />
+    <ProjectReference Include="..\Kouki.Tasks\Kouki.Tasks.csproj" />
     <ProjectReference Include="..\Shimi\Shimi.csproj" />
   </ItemGroup>
 

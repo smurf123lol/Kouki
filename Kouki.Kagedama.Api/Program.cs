@@ -12,6 +12,8 @@ using Kouki.Mugura.Dispatcher;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
+using Kouki.Tasks;
+using Kouki.Tasks.DependencyInjection;
 using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Yasabi;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -128,8 +130,9 @@ if (!serverOptions.RequestLogEnabled)
     builder.Services.AddSingleton<IRequestLog>(NullRequestLog.Instance);
 }
 
-// Одна композиция домена на все хосты: хранилище, команды, контексты, классификатор, приём.
-builder.Services.AddKoukiCore(new KoukiHostSettings
+// Одна композиция на все хосты: ядро (хранилище, контексты, классификатор)
+// и модуль задач (команды задач, приём фразы, заголовки и теги).
+KoukiHostSettings hostSettings = new()
 {
     DatabasePath = databasePath,
     ConfidenceThreshold = threshold,
@@ -139,7 +142,9 @@ builder.Services.AddKoukiCore(new KoukiHostSettings
     TagMode = serverOptions.TagMode,
     TagModeBySource = new Dictionary<string, string>(serverOptions.TagModeBySource, StringComparer.OrdinalIgnoreCase),
     IntentModelDirectory = serverOptions.IntentModelDirectory,
-});
+};
+builder.Services.AddKoukiCore(hostSettings);
+builder.Services.AddTasks(hostSettings.ToTaskModuleOptions());
 builder.Services.AddConsoleAdapters();
 
 // Голос: без пакета sherpa-onnx работает заглушка (503 на /api/voice),

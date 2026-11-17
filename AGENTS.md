@@ -20,14 +20,16 @@ Kouki.Adapters.Console — адаптеры окружения (консоль: 
 Kouki.Yasabi           — понимание фразы: правила, журнал вердиктов, маршрут «интент → команда»
 Kouki.Kagedama.Contracts — интерфейсы данных (без зависимостей вообще)
 Kouki.Kagedama.Data    — SQLite: задачи, журнал, действия, состояние
-Kouki.Kagedama         — прикладной слой: приём фразы, команды задач, аудит, единица работы,
-                         ConsoleContextBuilder (конструктор консольных контекстов)
-Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты
+Kouki.Tasks            — модуль задач: команды задач, приём фразы, заголовки и теги (`AddTasks()`)
+Kouki.Kagedama         — прикладной слой и регистрация модулей: вопросы, напоминания, журнал,
+                         голос, аудит; ConsoleContextBuilder (конструктор консольных контекстов)
+Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты (composition root: `AddKoukiCore` + `Add<Module>()`)
 ```
 
 Правила: `Contracts` не ссылается ни на что; `Data` и `Yasabi` ссылаются на `Contracts`;
-ядро (`Shimi`, `Mugura`, `Un`, `Adapters.Console`) не знает про задачи; хосты не содержат бизнес-логики —
-только транспорт и регистрацию.
+ядро (`Shimi`, `Mugura`, `Un`, `Adapters.Console`) не знает про задачи; модуль (`Kouki.Tasks`)
+ссылается на ядро, `Contracts` и `Yasabi` (разбор фразы), но не на другой модуль; хосты не содержат
+бизнес-логики — только транспорт, регистрацию модулей и `AddKoukiCore`.
 
 ## Граница ядра: Mugura — библиотека, а не приложение
 
@@ -58,7 +60,7 @@ Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты
 
 ## Инварианты (если сомневаешься — так, и только так)
 
-1. **Задачу создаёт только `Kouki.Kagedama/TaskFactory.cs`.** Ни в команде, ни в приёме, ни в
+1. **Задачу создаёт только `Kouki.Tasks/TaskFactory.cs`.** Ни в команде, ни в приёме, ни в
    эндпоинте не собирай `TaskRecord` руками: разъедется статус, приоритет и заголовок.
    Первичные теги пишутся `ITagStore.AddAsync` в той же транзакции, что и задача (это делает
    `TaskIntakeService`), а не отдельной вставкой из хоста.
@@ -97,7 +99,7 @@ Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты
 12. **Человеку — человеческий текст.** Внешние ошибки (Telegram, HTTP, SQL) не уходят
     в чат как `ex.Message`: хост разбирает код ответа и берёт текст из
     `IntakeReplyFormatter`/`Describe`; сам `ex.Message` остаётся в логах.
-13. **Правила приёма живут в `Kouki.Kagedama/IntakeRequestPolicy.cs`.** Пустой текст,
+13. **Правила приёма живут в `Kouki.Tasks/IntakeRequestPolicy.cs`.** Пустой текст,
     лимит длины, источник по умолчанию и закрытый список интентов (`SessionIntents`)
     проверяются там, а не в эндпоинте, MCP-инструменте или боте; порог для поля
     `confident` берётся из `TaskIntakeService.ConfidenceThreshold`, а не из `IOptions`.

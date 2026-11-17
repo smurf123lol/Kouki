@@ -3,6 +3,7 @@ using Kouki.Kagedama;
 using Kouki.Kagedama.Bot;
 using Kouki.Kagedama.Commands;
 using Kouki.Kagedama.Contracts;
+using Kouki.Tasks;
 using Kouki.Kagedama.Mcp;
 using Kouki.Kagedama.Transport;
 using Kouki.Shimi.Context;
@@ -10,6 +11,7 @@ using Kouki.Yasabi;
 using Microsoft.Extensions.DependencyInjection;
 using Router = Kouki.Mugura.Dispatcher.IRouter;
 
+using Kouki.Tasks.Commands;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -20,7 +22,7 @@ public sealed class TagExposureTests
     [Fact]
     public void Task_dto_always_has_tags_array()
     {
-        TaskRecord task = Kouki.Kagedama.TaskFactory.Create("купить хлеб", TaskSources.Api);
+        TaskRecord task = Kouki.Tasks.TaskFactory.Create("купить хлеб", TaskSources.Api);
 
         JsonObject empty = Assert.IsType<JsonObject>(ApiMapping.ToJson(ApiMapping.ToDto(task)));
         JsonArray emptyTags = Assert.IsType<JsonArray>(empty["tags"]);

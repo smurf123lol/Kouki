@@ -9,6 +9,8 @@ using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
 using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
+using Kouki.Tasks;
+using Kouki.Tasks.DependencyInjection;
 using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Yasabi;
 using Microsoft.Extensions.Configuration;
@@ -75,7 +77,8 @@ configuration.GetSection($"{section}:TagModeBySource").Bind(tagModeBySource);
 
 // Хранилище, команды и контекст собираются общим слоем: MCP и API в одном процессе
 // работают одинаково, различается только транспорт и источник.
-services.AddKoukiCore(new KoukiHostSettings
+// Команды живут в двух сборках: задач (модуль) и остального домена.
+KoukiHostSettings hostSettings = new()
 {
     DatabasePath = databasePath,
     ConfidenceThreshold = threshold,
@@ -83,11 +86,14 @@ services.AddKoukiCore(new KoukiHostSettings
     Answerer = answererOptions,
     CommandAssemblies =
     [
-        typeof(Kouki.Kagedama.Commands.ListTasksHandler).Assembly,
+        typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+        typeof(Kouki.Kagedama.Commands.AddReminderHandler).Assembly,
     ],
     TagMode = tagMode,
     TagModeBySource = tagModeBySource,
-});
+};
+services.AddKoukiCore(hostSettings);
+services.AddTasks(hostSettings.ToTaskModuleOptions());
 
 services.AddConsoleAdapters();
 services.AddUn();

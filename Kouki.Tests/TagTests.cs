@@ -2,6 +2,7 @@ using Kouki.Kagedama;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 
+using Kouki.Tasks;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -75,7 +76,7 @@ public sealed class TagTests : IDisposable
         SqliteTaskStore tasks = new(new SqliteSession(path));
         SqliteTagStore tags = new(path);
 
-        TaskRecord task = Kouki.Kagedama.TaskFactory.Create("купить хлеб", TaskSources.Dashboard);
+        TaskRecord task = Kouki.Tasks.TaskFactory.Create("купить хлеб", TaskSources.Dashboard);
         await tasks.AddAsync(task);
         await tags.AddAsync(task.Id, new[] { "магазин", "дом" }, TagSources.Text);
         await tags.AddAsync(task.Id, new[] { "магазин" }, TagSources.Model); // повтор — no-op
@@ -95,13 +96,13 @@ public sealed class TagTests : IDisposable
         SqliteTagStore tags = new(path);
 
         // Нужная задача создана первой: если LIMIT отсекает раньше фильтра статуса, она выпадает.
-        TaskRecord wanted = Kouki.Kagedama.TaskFactory.Create("ответить на письмо", TaskSources.Api);
+        TaskRecord wanted = Kouki.Tasks.TaskFactory.Create("ответить на письмо", TaskSources.Api);
         await tasks.AddAsync(wanted);
         await tags.AddAsync(wanted.Id, new[] { "работа" }, TagSources.Text);
 
         foreach (string title in new[] { "старый отчёт", "созвон" })
         {
-            TaskRecord finished = Kouki.Kagedama.TaskFactory.Create(title, TaskSources.Api);
+            TaskRecord finished = Kouki.Tasks.TaskFactory.Create(title, TaskSources.Api);
             await tasks.AddAsync(finished);
             await tags.AddAsync(finished.Id, new[] { "работа" }, TagSources.Text);
             Assert.True(await tasks.UpdateAsync(finished.Id, TaskStatuses.Done, null, null));
@@ -130,8 +131,8 @@ public sealed class TagTests : IDisposable
         SqliteTaskStore tasks = new(new SqliteSession(path));
         SqliteTagStore tags = new(path);
 
-        TaskRecord first = Kouki.Kagedama.TaskFactory.Create("купить хлеб", TaskSources.Api);
-        TaskRecord second = Kouki.Kagedama.TaskFactory.Create("позвонить маме", TaskSources.Api);
+        TaskRecord first = Kouki.Tasks.TaskFactory.Create("купить хлеб", TaskSources.Api);
+        TaskRecord second = Kouki.Tasks.TaskFactory.Create("позвонить маме", TaskSources.Api);
         await tasks.AddAsync(first);
         await tasks.AddAsync(second);
         await tags.AddAsync(first.Id, new[] { "магазин", "дом" }, TagSources.Text);
