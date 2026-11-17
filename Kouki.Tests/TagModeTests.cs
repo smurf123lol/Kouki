@@ -66,6 +66,10 @@ public sealed class TagModeTests
         KoukiHostSettings settings = new()
         {
             DatabasePath = TempDatabasePath(),
+            CommandAssemblies =
+            [
+                typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+            ],
             TagMode = TagModes.Extract,
             TagModeBySource = new Dictionary<string, string> { [TaskSources.Station] = TagModes.Keep },
         };

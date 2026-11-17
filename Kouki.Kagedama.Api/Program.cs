@@ -142,6 +142,14 @@ KoukiHostSettings hostSettings = new()
     DefaultSource = TaskSources.Api,
     Answerer = answererOptions,
     IntentLlm = intentLlmOptions,
+    // Композиция не знает модулей: сборки с командами перечисляет хост.
+    CommandAssemblies =
+    [
+        typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+        typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
+        typeof(Kouki.Questions.Commands.AskHandler).Assembly,
+        typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
+    ],
     TagMode = serverOptions.TagMode,
     TagModeBySource = new Dictionary<string, string>(serverOptions.TagModeBySource, StringComparer.OrdinalIgnoreCase),
     IntentModelDirectory = serverOptions.IntentModelDirectory,

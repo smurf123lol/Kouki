@@ -1,12 +1,7 @@
 using System.Reflection;
 using Kouki.Kagedama.Contracts;
-using Kouki.Reminders;
 using Kouki.Kagedama.Data;
 using Kouki.Tasks;
-using Kouki.Tasks.Commands;
-using Kouki.Reminders.Commands;
-using Kouki.Questions.Commands;
-using Kouki.Journal.Commands;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
@@ -35,15 +30,12 @@ public sealed record KoukiHostSettings
     /// <summary>Источник фраз, если запрос его не указал, см. <see cref="TaskSources"/>.</summary>
     public string DefaultSource { get; init; } = TaskSources.Api;
 
-    /// <summary>Сборки, где искать команды; по умолчанию — сборки домена (задачи и остальные команды).</summary>
-    public IReadOnlyList<Assembly> CommandAssemblies { get; init; } =
-        new[]
-        {
-            typeof(AddTaskHandler).Assembly,
-            typeof(AddReminderHandler).Assembly,
-            typeof(AskHandler).Assembly,
-            typeof(ListActionsHandler).Assembly,
-        };
+    /// <summary>
+    /// Сборки, где искать команды. Список задаёт хост: композиция не знает модулей и их
+    /// командных сборок, поэтому значение по умолчанию пустое, а регистрация без него
+    /// падает с понятной ошибкой — «команды молча исчезли» недопустимо.
+    /// </summary>
+    public IReadOnlyList<Assembly> CommandAssemblies { get; init; } = Array.Empty<Assembly>();
 
     /// <summary>Ответчик на вопросы; <c>null</c> или выключенный провайдер — команда <c>ask</c> отвечает заглушкой.</summary>
     public KotaeOptions? Answerer { get; init; }
@@ -61,12 +53,6 @@ public sealed record KoukiHostSettings
 
     /// <summary>Порог уверенности правил, ниже которого приём спрашивает модель.</summary>
     public double HybridFallbackBelow { get; init; } = 0.95d;
-
-    /// <summary>
-    /// Часовой пояс человека для напоминаний (IANA или имя Windows).
-    /// <c>null</c> — переменная окружения <c>KOUKI_TIMEZONE</c>, а если её нет — пояс сервера.
-    /// </summary>
-    public string? TimeZone { get; init; }
 
     /// <summary>
     /// Каталог с моделью классификации интентов RuBERT (rubert-tiny2-intents.onnx, vocab.txt).
@@ -162,15 +148,14 @@ public static class KoukiHosting
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.DatabasePath);
         ValidateTagModes(settings);
 
-        Assembly[] assemblies = settings.CommandAssemblies.Count == 0
-            ? new[]
-            {
-                typeof(AddTaskHandler).Assembly,
-                typeof(AddReminderHandler).Assembly,
-                typeof(AskHandler).Assembly,
-                typeof(ListActionsHandler).Assembly,
-            }
-            : settings.CommandAssemblies.ToArray();
+        if (settings.CommandAssemblies.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "KoukiHostSettings.CommandAssemblies пуст: хост обязан явно перечислить сборки модулей с командами. " +
+                "В текущей композиции — сборки модулей задач, напоминаний, вопросов и журнала.");
+        }
+
+        Assembly[] assemblies = settings.CommandAssemblies.ToArray();
 
         services.AddSingleton(settings);
         services.AddKagedamaData(settings.DatabasePath);
@@ -201,7 +186,6 @@ public static class KoukiHosting
             }
         });
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton(_ => ReminderTimeZones.Resolve(settings.TimeZone));
 
         // Ответчик подключается всегда: без ключа это DisabledAnswerer, и в
         // диагностике видно причину, а команда ask отвечает заглушкой.

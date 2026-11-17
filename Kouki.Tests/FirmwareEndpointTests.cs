@@ -253,6 +253,13 @@ public sealed class FirmwareEndpointTests
 
             KoukiHostSettings hostSettings = new()
             {
+                CommandAssemblies =
+                [
+                    typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+                    typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
+                    typeof(Kouki.Questions.Commands.AskHandler).Assembly,
+                    typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
+                ],
                 DatabasePath = dbPath,
                 DefaultSource = TaskSources.Api,
             };

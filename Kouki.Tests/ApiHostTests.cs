@@ -10,8 +10,11 @@ using Kouki.Kagedama.Api;
 using Kouki.Kagedama.Api.Api;
 using Kouki.Kagedama.Api.Auth;
 using Kouki.Reminders.Commands;
+using Kouki.Reminders.DependencyInjection;
 using Kouki.Questions.Commands;
+using Kouki.Questions.DependencyInjection;
 using Kouki.Journal.Commands;
+using Kouki.Journal.DependencyInjection;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
 using Kouki.Mugura.Dispatcher;
@@ -105,13 +108,24 @@ public sealed class ApiHostFixture : IAsyncLifetime
 
         KoukiHostSettings hostSettings = new()
         {
+            CommandAssemblies =
+            [
+                typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+                typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
+                typeof(Kouki.Questions.Commands.AskHandler).Assembly,
+                typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
+            ],
             DatabasePath = DatabasePath,
             ConfidenceThreshold = 0.75,
             DefaultSource = TaskSources.Api,
             TagMode = TagModes.Extract,
         };
         builder.Services.AddKoukiCore(hostSettings);
+        // Дальше — как в боевом API: модули регистрируются хостами, композиция их не знает.
         builder.Services.AddTasks(hostSettings.ToTaskModuleOptions());
+        builder.Services.AddReminders();
+        builder.Services.AddQuestions();
+        builder.Services.AddJournal();
 
         // Консольные адаптеры нужны InitializeKouki: контекст по умолчанию берёт из них
         // IFileSystem и ITerminal — без регистрации контекст не собрать.

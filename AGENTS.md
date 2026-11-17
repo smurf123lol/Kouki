@@ -26,7 +26,7 @@ Kouki.Questions        — модуль вопросов: команда отв�
 Kouki.Journal          — модуль журнала: команды чтения журналов, разметка и выгрузка датасета (`AddJournal()`)
 Kouki.Kagedama         — только композиция: `KoukiHosting` (AddKoukiCore/InitializeKouki),
                          `KoukiPaths`, `Transport` (ApiMapping/Responses), `ConsoleContextBuilder`;
-                         предметных команд и регистраций модулей в нём нет
+                         ProjectReference на модули у неё нет, сборки команд передают хосты
 Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты (composition root: `AddKoukiCore` + `Add<Module>()`)
 ```
 
@@ -36,6 +36,8 @@ Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты (composition root:
 `Mugura` и `Contracts` (а `Kouki.Tasks` ещё и на `Yasabi` — разбор фразы), но не на другой модуль;
 обмен между модулями — только через интерфейсы в `Contracts` (`ITaskIntake`, `ITaskFactory`)
 и DI; хосты не содержат бизнес-логики — только транспорт, регистрацию модулей и `AddKoukiCore`.
+Сборки команд задают хосты явно в `KoukiHostSettings.CommandAssemblies`: композиция модулей
+не знает, пустой список — ошибка запуска (`AddKoukiCore`), чтобы команды не исчезали молча.
 
 ## Граница ядра: Mugura — библиотека, а не приложение
 
