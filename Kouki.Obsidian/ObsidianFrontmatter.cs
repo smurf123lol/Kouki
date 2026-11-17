@@ -90,6 +90,9 @@ public static class ObsidianFrontmatter
         return Guid.TryParse(match.Groups["value"].Value.Trim().Trim('"', '\''), out koukiId);
     }
 
+    /// <summary>Проверяет, есть ли во frontmatter заметки ключ <c>kouki_id</c>.</summary>
+    public static bool HasKoukiId(string content) => HasKoukiIdKey(content);
+
     /// <summary>
     /// Проверяет, что документ начинается с YAML-frontmatter, и находит границы блока.
     /// </summary>

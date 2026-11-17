@@ -50,20 +50,6 @@ public sealed class ObsidianOptions
     /// <summary>Автор правок по умолчанию; контекст может назвать своего.</summary>
     public string? Author { get; set; } = DefaultAuthorName;
 
-    /// <summary>Синоним <see cref="VaultPath"/> для конфигурации, где корень зовут иначе.</summary>
-    public string? VaultRoot
-    {
-        get => VaultPath;
-        set => VaultPath = value;
-    }
-
-    /// <summary>Синоним <see cref="Author"/>: имя автора, если контекст его не задал.</summary>
-    public string? DefaultAuthor
-    {
-        get => Author;
-        set => Author = value;
-    }
-
     /// <summary>
     /// Проверяет настройки и возвращает абсолютный путь к vault.
     /// </summary>

@@ -22,6 +22,8 @@ namespace Kouki.Obsidian;
 /// </remarks>
 public class ObsidianFileSystem : IFileSystem, ITextFileSystem, IJsonFileSystem
 {
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+
     /// <summary>Маска заметок Obsidian по умолчанию.</summary>
     public const string DefaultNotePattern = "*.md";
 
@@ -184,7 +186,9 @@ public class ObsidianFileSystem : IFileSystem, ITextFileSystem, IJsonFileSystem
 
         string fullPath = GetFullPath(path);
         EnsureDirectory(fullPath);
-        File.WriteAllText(fullPath, content, encoding ?? Encoding.UTF8);
+        // Заметки vault пишутся без BOM: frontmatter должен начинаться с байта 0,
+        // иначе сторонние редакторы не увидят метку kouki_id в первой строке.
+        File.WriteAllText(fullPath, content, encoding ?? Utf8NoBom);
         return Task.CompletedTask;
     }
 
@@ -196,7 +200,7 @@ public class ObsidianFileSystem : IFileSystem, ITextFileSystem, IJsonFileSystem
 
         string fullPath = GetFullPath(path);
         EnsureDirectory(fullPath);
-        File.AppendAllText(fullPath, content, encoding ?? Encoding.UTF8);
+        File.AppendAllText(fullPath, content, encoding ?? Utf8NoBom);
         return Task.CompletedTask;
     }
 

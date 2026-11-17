@@ -19,23 +19,23 @@ public sealed record ObsidianNote(
 /// <summary>Одна правка заметки: обратимый дифф, хеши версий и автор.</summary>
 /// <param name="Id">Идентификатор правки.</param>
 /// <param name="NoteId">Заметка, к которой относится правка.</param>
-/// <param name="CreatedAt">Время правки.</param>
 /// <param name="Author">Кто сделал правку.</param>
+/// <param name="CreatedAt">Время правки.</param>
 /// <param name="ChangeKind">Вид правки: создание, перезапись или дописывание.</param>
-/// <param name="ForwardDiff">Дифф «до → после».</param>
-/// <param name="ReverseDiff">Дифф «после → до».</param>
 /// <param name="HashBefore">SHA-256 текста до правки; <c>null</c> при создании заметки.</param>
 /// <param name="HashAfter">SHA-256 текста после правки.</param>
+/// <param name="ForwardDiff">Дифф «до → после»; <c>null</c> при создании заметки.</param>
+/// <param name="ReverseDiff">Дифф «после → до».</param>
 public sealed record ObsidianChange(
     Guid Id,
     Guid NoteId,
-    DateTimeOffset CreatedAt,
     string Author,
+    DateTimeOffset CreatedAt,
     string ChangeKind,
-    string ForwardDiff,
-    string ReverseDiff,
     string? HashBefore,
-    string HashAfter);
+    string HashAfter,
+    string? ForwardDiff,
+    string ReverseDiff);
 
 /// <summary>Правка в человекочитаемом виде: кто и как изменил заметку.</summary>
 /// <param name="Author">Автор правки.</param>
@@ -97,13 +97,13 @@ public sealed class ObsidianStore
         CREATE TABLE IF NOT EXISTS changes (
             id            TEXT PRIMARY KEY,
             note_id       TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
+            author        TEXT NOT NULL,     -- кто внёс правку
             created_at    TEXT NOT NULL,
-            author        TEXT NOT NULL,
             operation     TEXT NOT NULL,     -- create | overwrite | append
-            forward_diff  TEXT NOT NULL,
-            reverse_diff  TEXT NOT NULL,
             before_hash   TEXT NULL,         -- null при create
-            after_hash    TEXT NOT NULL
+            after_hash    TEXT NOT NULL,
+            forward_diff  TEXT NULL,         -- от before к after; null при create
+            reverse_diff  TEXT NOT NULL      -- от after к before
         );
 
         CREATE INDEX IF NOT EXISTS ix_changes_note_created
@@ -257,7 +257,7 @@ public sealed class ObsidianStore
     }
 
     /// <summary>Возвращает правки заметки в хронологическом порядке.</summary>
-    public async Task<IReadOnlyList<ObsidianChange>> GetChangesAsync(Guid noteId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ObsidianChange>> GetHistoryAsync(Guid noteId, CancellationToken ct = default)
     {
         await using SqliteConnection connection = await OpenAsync(ct).ConfigureAwait(false);
         return await GetChangesCoreAsync(connection, null, noteId, ct).ConfigureAwait(false);
@@ -337,76 +337,28 @@ public sealed class ObsidianStore
             await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
-        ObsidianDiffPair diff = ObsidianDiff.Create(beforeText, afterText);
         string operation = changeKind.Trim();
+        bool isCreate = operation == ObsidianChangeKinds.Create;
+        // При создании «до» — пустой документ: forward_diff не нужен (null),
+        // а reverse_diff должен уметь вернуть пустой текст из созданного файла.
+        ObsidianDiffPair diff = isCreate
+            ? new ObsidianDiffPair(string.Empty, ObsidianDiff.Create(string.Empty, afterText).ReverseDiff)
+            : ObsidianDiff.Create(beforeText, afterText);
         ObsidianChange change = new(
             Guid.NewGuid(),
             note.Id,
-            now,
             author.Trim(),
+            now,
             operation,
-            diff.ForwardDiff,
-            diff.ReverseDiff,
-            operation == ObsidianChangeKinds.Create ? null : ObsidianDiff.Hash(beforeText),
-            hashAfter);
+            isCreate ? null : ObsidianDiff.Hash(beforeText),
+            hashAfter,
+            isCreate ? null : diff.ForwardDiff,
+            diff.ReverseDiff);
 
         await InsertChangeAsync(connection, transaction, change, ct).ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);
 
         return new ObsidianEditResult(note, change, created);
-    }
-
-    /// <summary>
-    /// Записывает правку к уже известной заметке, не меняя её путь и метку.
-    /// </summary>
-    public async Task<ObsidianChange> RecordChangeAsync(
-        Guid noteId,
-        string author,
-        string changeKind,
-        string beforeText,
-        string afterText,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(beforeText);
-        ArgumentNullException.ThrowIfNull(afterText);
-        ArgumentException.ThrowIfNullOrWhiteSpace(author);
-        ArgumentException.ThrowIfNullOrWhiteSpace(changeKind);
-
-        ObsidianDiffPair diff = ObsidianDiff.Create(beforeText, afterText);
-        string operation = changeKind.Trim();
-        ObsidianChange change = new(
-            Guid.NewGuid(),
-            noteId,
-            DateTimeOffset.UtcNow,
-            author.Trim(),
-            operation,
-            diff.ForwardDiff,
-            diff.ReverseDiff,
-            operation == ObsidianChangeKinds.Create ? null : ObsidianDiff.Hash(beforeText),
-            ObsidianDiff.Hash(afterText));
-
-        await using SqliteConnection connection = await OpenAsync(ct).ConfigureAwait(false);
-        await using SqliteTransaction transaction =
-            (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
-
-        ObsidianNote? note = await FindNoteByIdAsync(connection, transaction, noteId, ct).ConfigureAwait(false);
-        if (note is null)
-        {
-            throw new InvalidOperationException($"Заметка {noteId} не найдена в истории obsidian.sqlite.");
-        }
-
-        await using (SqliteCommand update = connection.CreateCommand())
-        {
-            update.Transaction = transaction;
-            update.CommandText = "UPDATE notes SET updated_at = $updated_at WHERE id = $id;";
-            update.Parameters.AddWithValue("$id", noteId.ToString("D"));
-            update.Parameters.AddWithValue("$updated_at", FormatTimestamp(change.CreatedAt));
-            await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }
-
-        await InsertChangeAsync(connection, transaction, change, ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
-        return change;
     }
 
     /// <summary>
@@ -423,7 +375,7 @@ public sealed class ObsidianStore
     {
         ArgumentNullException.ThrowIfNull(currentText);
 
-        IReadOnlyList<ObsidianChange> changes = await GetChangesAsync(noteId, ct).ConfigureAwait(false);
+        IReadOnlyList<ObsidianChange> changes = await GetHistoryAsync(noteId, ct).ConfigureAwait(false);
         string original = currentText;
         for (int index = changes.Count - 1; index >= 0; index--)
         {
@@ -462,34 +414,6 @@ public sealed class ObsidianStore
         string currentText = await fileSystem.ReadTextAsync(path, ct: ct).ConfigureAwait(false);
         return await ReconstructOriginalAsync(path, currentText, ct).ConfigureAwait(false);
     }
-
-    /// <summary>Синоним <see cref="ReconstructOriginalAsync(Guid,string,CancellationToken)"/>.</summary>
-    public Task<ObsidianRestoration> RestoreOriginalAsync(
-        Guid noteId,
-        string currentText,
-        CancellationToken ct = default)
-        => ReconstructOriginalAsync(noteId, currentText, ct);
-
-    /// <summary>Синоним <see cref="ReconstructOriginalAsync(string,string,CancellationToken)"/>.</summary>
-    public Task<ObsidianRestoration> RestoreOriginalAsync(
-        string path,
-        string currentText,
-        CancellationToken ct = default)
-        => ReconstructOriginalAsync(path, currentText, ct);
-
-    /// <summary>Синоним <see cref="ReconstructOriginalAsync(Guid,string,CancellationToken)"/>.</summary>
-    public Task<ObsidianRestoration> GetHistoryAsync(
-        Guid noteId,
-        string currentText,
-        CancellationToken ct = default)
-        => ReconstructOriginalAsync(noteId, currentText, ct);
-
-    /// <summary>Восстанавливает исходный текст заметки по идентификатору.</summary>
-    public Task<ObsidianRestoration> GetOriginalTextAsync(
-        Guid noteId,
-        string currentText,
-        CancellationToken ct = default)
-        => ReconstructOriginalAsync(noteId, currentText, ct);
 
     /// <summary>Нормализует путь для хранения: прямые слеши и без ведущего <c>./</c>.</summary>
     public static string NormalizePath(string path)
@@ -594,8 +518,8 @@ public sealed class ObsidianStore
         await using SqliteCommand command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText =
-            "SELECT id, note_id, created_at, author, operation, forward_diff, reverse_diff, " +
-            "before_hash, after_hash FROM changes WHERE note_id = $note_id " +
+            "SELECT id, note_id, author, created_at, operation, before_hash, after_hash, " +
+            "forward_diff, reverse_diff FROM changes WHERE note_id = $note_id " +
             "ORDER BY created_at ASC, rowid ASC;";
         command.Parameters.AddWithValue("$note_id", noteId.ToString("D"));
 
@@ -618,21 +542,23 @@ public sealed class ObsidianStore
         await using SqliteCommand command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText =
-            "INSERT INTO changes (id, note_id, created_at, author, operation, forward_diff, " +
-            "reverse_diff, before_hash, after_hash) " +
-            "VALUES ($id, $note_id, $created_at, $author, $operation, $forward_diff, " +
-            "$reverse_diff, $before_hash, $after_hash);";
+            "INSERT INTO changes (id, note_id, author, created_at, operation, before_hash, " +
+            "after_hash, forward_diff, reverse_diff) " +
+            "VALUES ($id, $note_id, $author, $created_at, $operation, $before_hash, " +
+            "$after_hash, $forward_diff, $reverse_diff);";
         command.Parameters.AddWithValue("$id", change.Id.ToString("D"));
         command.Parameters.AddWithValue("$note_id", change.NoteId.ToString("D"));
-        command.Parameters.AddWithValue("$created_at", FormatTimestamp(change.CreatedAt));
         command.Parameters.AddWithValue("$author", change.Author);
+        command.Parameters.AddWithValue("$created_at", FormatTimestamp(change.CreatedAt));
         command.Parameters.AddWithValue("$operation", change.ChangeKind);
-        command.Parameters.AddWithValue("$forward_diff", change.ForwardDiff);
-        command.Parameters.AddWithValue("$reverse_diff", change.ReverseDiff);
         command.Parameters.AddWithValue(
             "$before_hash",
             change.HashBefore is null ? DBNull.Value : change.HashBefore);
         command.Parameters.AddWithValue("$after_hash", change.HashAfter);
+        command.Parameters.AddWithValue(
+            "$forward_diff",
+            change.ForwardDiff is null ? DBNull.Value : change.ForwardDiff);
+        command.Parameters.AddWithValue("$reverse_diff", change.ReverseDiff);
 
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
@@ -661,10 +587,10 @@ public sealed class ObsidianStore
         => new(
             Guid.Parse(reader.GetString(0)),
             Guid.Parse(reader.GetString(1)),
-            ParseTimestamp(reader.GetString(2)),
-            reader.GetString(3),
+            reader.GetString(2),
+            ParseTimestamp(reader.GetString(3)),
             reader.GetString(4),
-            reader.GetString(5),
+            reader.IsDBNull(5) ? null : reader.GetString(5),
             reader.GetString(6),
             reader.IsDBNull(7) ? null : reader.GetString(7),
             reader.GetString(8));

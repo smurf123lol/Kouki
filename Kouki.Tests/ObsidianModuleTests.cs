@@ -28,9 +28,8 @@ public sealed class ObsidianModuleTests : IDisposable
     public ObsidianModuleTests()
     {
         _directory = Path.Combine(
-            TestPaths.RepoRoot(),
-            "build",
-            "obsidian-tests",
+            Path.GetTempPath(),
+            "kouki-obsidian-tests",
             Guid.NewGuid().ToString("N"));
         string vaultPath = Path.Combine(_directory, "vault");
         Directory.CreateDirectory(vaultPath);
@@ -91,8 +90,8 @@ public sealed class ObsidianModuleTests : IDisposable
         Assert.Equal(
             new[]
             {
-                "id", "note_id", "created_at", "author", "operation",
-                "forward_diff", "reverse_diff", "before_hash", "after_hash",
+                "id", "note_id", "author", "created_at", "operation",
+                "before_hash", "after_hash", "forward_diff", "reverse_diff",
             },
             await ReadColumnsAsync(connection, "changes"));
     }
@@ -118,6 +117,11 @@ public sealed class ObsidianModuleTests : IDisposable
         Assert.StartsWith("---", text, StringComparison.Ordinal);
         Assert.Contains("kouki_id:", text, StringComparison.Ordinal);
         Assert.Contains("# Привет", text, StringComparison.Ordinal);
+
+        // Vault-файлы пишутся без BOM: frontmatter начинается с байта 0.
+        byte[] raw = await File.ReadAllBytesAsync(_fileSystem.GetFullPath("notes/welcome.md"));
+        Assert.False(raw.Length >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF);
+        Assert.Equal((byte)'-', raw[0]);
         Assert.True(ObsidianFrontmatter.TryReadKoukiId(text, out Guid koukiId));
         Assert.NotEqual(Guid.Empty, koukiId);
 
@@ -125,19 +129,18 @@ public sealed class ObsidianModuleTests : IDisposable
         Assert.Equal(koukiId, note.KoukiId);
         Assert.Equal("notes/welcome.md", note.Path);
 
-        IReadOnlyList<ObsidianChange> changes = await _store.GetChangesAsync(note.Id);
+        IReadOnlyList<ObsidianChange> changes = await _store.GetHistoryAsync(note.Id);
         ObsidianChange change = Assert.Single(changes);
         Assert.Equal("alice", change.Author);
         Assert.Equal(ObsidianChangeKinds.Create, change.ChangeKind);
         Assert.Equal(ObsidianDiff.Hash(text), change.HashAfter);
         Assert.Null(change.HashBefore);
-        Assert.False(string.IsNullOrWhiteSpace(change.ForwardDiff));
-        Assert.False(string.IsNullOrWhiteSpace(change.ReverseDiff));
 
-        // Диффы действительно обратимы, а полной копии документа в changes нет.
-        Assert.Equal(text, ObsidianDiff.ApplyForward(string.Empty, change.ForwardDiff));
+        // При создании forward_diff не пишется: «до» — пустой документ.
+        Assert.Null(change.ForwardDiff);
+
+        // Обратный дифф возвращает файл к пустому тексту, а не хранит копию документа.
         Assert.Equal(string.Empty, ObsidianDiff.ApplyReverse(text, change.ReverseDiff));
-        Assert.NotEqual(text, change.ForwardDiff);
         Assert.NotEqual(text, change.ReverseDiff);
     }
 
@@ -158,13 +161,16 @@ public sealed class ObsidianModuleTests : IDisposable
             bobContext);
 
         Assert.True(appended!["appended"]!.GetValue<bool>());
-        Assert.Equal(ObsidianChangeKinds.Append, appended["changeKind"]!.GetValue<string>());
+        Assert.Equal("notes/today.md", appended["path"]!.GetValue<string>());
 
         string current = await _fileSystem.ReadTextAsync("notes/today.md");
         Assert.Equal(afterWrite + "вечер\n", current);
 
+        byte[] raw = await File.ReadAllBytesAsync(_fileSystem.GetFullPath("notes/today.md"));
+        Assert.False(raw.Length >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF);
+
         ObsidianNote note = Assert.IsType<ObsidianNote>(await _store.GetNoteAsync("notes/today.md"));
-        IReadOnlyList<ObsidianChange> changes = await _store.GetChangesAsync(note.Id);
+        IReadOnlyList<ObsidianChange> changes = await _store.GetHistoryAsync(note.Id);
         Assert.Equal(2, changes.Count);
         Assert.Equal(new[] { "alice", "bob" }, changes.Select(change => change.Author));
 
@@ -269,11 +275,15 @@ public sealed class ObsidianModuleTests : IDisposable
 
         JsonNode? list = await _router.RouteAsync(
             "obsidian_list",
-            new JsonObject { ["subdirectory"] = "notes", ["pattern"] = "*.md" },
+            new JsonObject { ["path"] = "notes" },
             _context);
 
         Assert.Equal(1, list!["count"]!.GetValue<int>());
+        Assert.Equal("notes", list["path"]!.GetValue<string>());
         Assert.Equal("notes/one.md", list["notes"]![0]!.GetValue<string>());
+
+        JsonNode? root = await _router.RouteAsync("obsidian_list", new JsonObject(), _context);
+        Assert.Equal(2, root!["count"]!.GetValue<int>());
 
         JsonNode? read = await _router.RouteAsync(
             "obsidian_read",
@@ -283,6 +293,19 @@ public sealed class ObsidianModuleTests : IDisposable
         Assert.True(read!["found"]!.GetValue<bool>());
         Assert.Equal("один", read["content"]!.GetValue<string>());
         Assert.Equal(4, read["length"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task List_with_unknown_argument_returns_error()
+    {
+        JsonNode? result = await _router.RouteAsync(
+            "obsidian_list",
+            new JsonObject { ["subdirectory"] = "notes", ["path"] = "notes" },
+            _context);
+
+        Assert.NotNull(result!["error"]);
+        Assert.Contains("неизвестный аргумент 'subdirectory'", result["error"]!.GetValue<string>());
+        Assert.Equal(0, result["count"]!.GetValue<int>());
     }
 
     [Fact]
@@ -377,18 +400,47 @@ public sealed class ObsidianModuleTests : IDisposable
 
         ObsidianNote note = Assert.IsType<ObsidianNote>(await _store.GetNoteAsync("notes/same.md"));
         string current = await _fileSystem.ReadTextAsync("notes/same.md");
-        int changesBefore = (await _store.GetChangesAsync(note.Id)).Count;
+        int changesBefore = (await _store.GetHistoryAsync(note.Id)).Count;
 
         JsonNode? again = await _router.RouteAsync(
             "obsidian_write",
-            new JsonObject { ["path"] = "notes/same.md", ["content"] = current },
+            new JsonObject { ["path"] = "notes/same.md", ["content"] = "текст\n" },
             _context);
 
         Assert.True(again!["written"]!.GetValue<bool>());
         Assert.False(again["created"]!.GetValue<bool>());
         Assert.False(again["changed"]!.GetValue<bool>());
-        Assert.Equal(changesBefore, (await _store.GetChangesAsync(note.Id)).Count);
+        Assert.Equal(changesBefore, (await _store.GetHistoryAsync(note.Id)).Count);
         Assert.Equal(current, await _fileSystem.ReadTextAsync("notes/same.md"));
+        Assert.True(ObsidianFrontmatter.HasKoukiId(current));
+    }
+
+    [Fact]
+    public async Task Write_overwrite_preserves_kouki_id_frontmatter()
+    {
+        JsonNode? first = await _router.RouteAsync(
+            "obsidian_write",
+            new JsonObject { ["path"] = "notes/keep-id.md", ["content"] = "версия 1\n" },
+            _context);
+        string koukiId = first!["koukiId"]!.GetValue<string>();
+
+        JsonNode? second = await _router.RouteAsync(
+            "obsidian_write",
+            new JsonObject { ["path"] = "notes/keep-id.md", ["content"] = "версия 2\n" },
+            _context);
+
+        Assert.True(second!["changed"]!.GetValue<bool>());
+        string text = await _fileSystem.ReadTextAsync("notes/keep-id.md");
+        Assert.Contains($"kouki_id: {koukiId}", text);
+        Assert.Contains("версия 2", text);
+        Assert.True(ObsidianFrontmatter.TryReadKoukiId(text, out Guid read));
+        Assert.Equal(Guid.Parse(koukiId), read);
+
+        ObsidianNote note = Assert.IsType<ObsidianNote>(await _store.GetNoteAsync("notes/keep-id.md"));
+        IReadOnlyList<ObsidianChange> history = await _store.GetHistoryAsync(note.Id);
+        Assert.Equal(ObsidianChangeKinds.Create, history[0].ChangeKind);
+        Assert.Equal(ObsidianChangeKinds.Overwrite, history[^1].ChangeKind);
+        Assert.NotNull(history[^1].ForwardDiff);
     }
 
     [Fact]

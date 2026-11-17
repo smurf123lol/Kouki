@@ -1,5 +1,6 @@
-using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Kouki.Mugura.Attributes;
 using Kouki.Mugura.Commands;
 using Kouki.Mugura.Handlers;
@@ -12,14 +13,17 @@ namespace Kouki.Obsidian.Commands;
  * Так HTTP, MCP и консоль получают одинаковые правила путей и одинаковый JSON.
  */
 
-/// <summary>Список заметок vault с фильтром по подкаталогу и маске.</summary>
-/// <param name="Subdirectory">Подкаталог внутри vault; пусто — весь vault.</param>
-/// <param name="Pattern">Маска файлов; по умолчанию <c>*.md</c>.</param>
-/// <param name="Mask">Синоним <paramref name="Pattern"/> для вызовов, где маску зовут mask.</param>
-public sealed record ObsidianListCommand(
-    string? Subdirectory = null,
-    string? Pattern = null,
-    string? Mask = null) : ICommand;
+/// <summary>Список заметок каталога vault.</summary>
+/// <param name="Path">Каталог относительно корня vault; пусто — весь vault.</param>
+public sealed record ObsidianListCommand(string? Path = null) : ICommand
+{
+    /// <summary>
+    /// Лишние аргументы вызова. Команда понимает только <c>path</c>: неизвестный аргумент —
+    /// ошибка, а не повод молча отфильтровать список.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? UnknownArguments { get; init; }
+}
 
 /// <summary>Отдаёт заметки vault, отсортированные по пути.</summary>
 [Command(
@@ -37,9 +41,21 @@ public sealed class ObsidianListHandler(ObsidianFileSystem fileSystem) : IComman
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        string? pattern = string.IsNullOrWhiteSpace(command.Pattern) ? command.Mask : command.Pattern;
+        string requestedPath = string.IsNullOrWhiteSpace(command.Path) ? string.Empty : command.Path.Trim();
+        if (command.UnknownArguments is { Count: > 0 } unknown)
+        {
+            string names = string.Join(", ", unknown.Keys.Select(key => $"'{key}'"));
+            return new JsonObject
+            {
+                ["count"] = 0,
+                ["path"] = requestedPath,
+                ["notes"] = new JsonArray(),
+                ["error"] = $"неизвестный аргумент {names}: команда obsidian_list принимает только path.",
+            };
+        }
+
         IReadOnlyList<string> notes = await fileSystem
-            .ListNotesAsync(command.Subdirectory, pattern, cancellationToken)
+            .ListNotesAsync(string.IsNullOrEmpty(requestedPath) ? null : requestedPath, ct: cancellationToken)
             .ConfigureAwait(false);
 
         var array = new JsonArray();
@@ -51,11 +67,8 @@ public sealed class ObsidianListHandler(ObsidianFileSystem fileSystem) : IComman
         return new JsonObject
         {
             ["count"] = notes.Count,
+            ["path"] = requestedPath,
             ["notes"] = array,
-            ["subdirectory"] = string.IsNullOrWhiteSpace(command.Subdirectory) ? null : command.Subdirectory,
-            ["pattern"] = string.IsNullOrWhiteSpace(pattern)
-                ? ObsidianFileSystem.DefaultNotePattern
-                : pattern,
         };
     }
 }
@@ -89,7 +102,6 @@ public sealed class ObsidianReadHandler(ObsidianFileSystem fileSystem, ObsidianS
                 return new JsonObject
                 {
                     ["found"] = false,
-                    ["id"] = command.Id,
                     ["error"] = $"Некорректный kouki_id '{command.Id}': ожидается GUID.",
                 };
             }
@@ -101,7 +113,6 @@ public sealed class ObsidianReadHandler(ObsidianFileSystem fileSystem, ObsidianS
                 return new JsonObject
                 {
                     ["found"] = false,
-                    ["id"] = requestedId.ToString("D"),
                     ["error"] = $"Заметка с kouki_id '{requestedId:D}' не найдена в vault.",
                 };
             }
@@ -125,7 +136,6 @@ public sealed class ObsidianReadHandler(ObsidianFileSystem fileSystem, ObsidianS
             return new JsonObject
             {
                 ["found"] = false,
-                ["path"] = path,
                 ["error"] = $"Заметка '{path}' не найдена в vault.",
             };
         }
@@ -150,7 +160,6 @@ public sealed class ObsidianReadHandler(ObsidianFileSystem fileSystem, ObsidianS
             ["found"] = true,
             ["path"] = path,
             ["content"] = content,
-            ["text"] = content,
             ["length"] = content.Length,
             ["hash"] = ObsidianDiff.Hash(content),
             ["koukiId"] = koukiId?.ToString("D"),
@@ -196,8 +205,7 @@ public sealed class ObsidianReadHandler(ObsidianFileSystem fileSystem, ObsidianS
 /// <summary>Создание или перезапись заметки.</summary>
 /// <param name="Path">Путь заметки относительно корня vault.</param>
 /// <param name="Content">Новый текст заметки.</param>
-/// <param name="Text">Синоним <paramref name="Content"/> для вызовов, где текст зовут text.</param>
-public sealed record ObsidianWriteCommand(string Path, string? Content = null, string? Text = null) : ICommand;
+public sealed record ObsidianWriteCommand(string Path, string? Content = null) : ICommand;
 
 /// <summary>
 /// Создаёт заметку (с меткой <c>kouki_id</c> во frontmatter) или перезаписывает существующую.
@@ -226,7 +234,7 @@ public sealed class ObsidianWriteHandler(
         ArgumentNullException.ThrowIfNull(command);
 
         string path = fileSystem.GetRelativePath(command.Path);
-        string content = command.Content ?? command.Text ?? string.Empty;
+        string content = command.Content ?? string.Empty;
         bool exists = await fileSystem.ExistsAsync(path, cancellationToken).ConfigureAwait(false);
 
         string before = exists
@@ -244,7 +252,12 @@ public sealed class ObsidianWriteHandler(
         }
 
         bool created = !exists;
-        string after = created ? ObsidianFrontmatter.AddKoukiId(content, koukiId) : content;
+        // Метку сохраняем и при перезаписи: заметку создал модуль, и без метки она
+        // перестала бы опознаваться по kouki_id после переименования вне модуля.
+        bool hadKoukiId = exists && ObsidianFrontmatter.TryReadKoukiId(before, out _);
+        string after = created || (hadKoukiId && !ObsidianFrontmatter.HasKoukiId(content))
+            ? ObsidianFrontmatter.AddKoukiId(content, koukiId)
+            : content;
 
         if (exists && string.Equals(before, after, StringComparison.Ordinal))
         {
@@ -255,11 +268,8 @@ public sealed class ObsidianWriteHandler(
                 ["created"] = false,
                 ["changed"] = false,
                 ["path"] = path,
-                ["noteId"] = known?.Id.ToString("D"),
                 ["koukiId"] = koukiId.ToString("D"),
-                ["hashAfter"] = ObsidianDiff.Hash(after),
-                ["length"] = after.Length,
-                ["bytes"] = Encoding.UTF8.GetByteCount(after),
+                ["changeKind"] = "none",
             };
         }
 
@@ -281,13 +291,8 @@ public sealed class ObsidianWriteHandler(
                 ["created"] = created,
                 ["changed"] = true,
                 ["path"] = path,
-                ["noteId"] = edit.Note.Id.ToString("D"),
                 ["koukiId"] = edit.Note.KoukiId.ToString("D"),
-                ["changeId"] = edit.Change.Id.ToString("D"),
                 ["changeKind"] = edit.Change.ChangeKind,
-                ["hashAfter"] = edit.Change.HashAfter,
-                ["length"] = after.Length,
-                ["bytes"] = Encoding.UTF8.GetByteCount(after),
             };
         }
         catch
@@ -315,8 +320,7 @@ public sealed class ObsidianWriteHandler(
 /// <summary>Дописывание текста в конец заметки.</summary>
 /// <param name="Path">Путь заметки относительно корня vault.</param>
 /// <param name="Content">Текст, который дописывается в конец.</param>
-/// <param name="Text">Синоним <paramref name="Content"/> для вызовов, где текст зовут text.</param>
-public sealed record ObsidianAppendCommand(string Path, string? Content = null, string? Text = null) : ICommand;
+public sealed record ObsidianAppendCommand(string Path, string? Content = null) : ICommand;
 
 /// <summary>Дописывает текст в конец существующей заметки и фиксирует правку диффом.</summary>
 [Command(
@@ -344,13 +348,12 @@ public sealed class ObsidianAppendHandler(
             return new JsonObject
             {
                 ["appended"] = false,
-                ["path"] = path,
                 ["error"] = $"Заметка '{path}' не найдена: сначала создайте её командой obsidian_write.",
             };
         }
 
         string before = await fileSystem.ReadTextAsync(path, ct: cancellationToken).ConfigureAwait(false);
-        string after = before + (command.Content ?? command.Text ?? string.Empty);
+        string after = before + (command.Content ?? string.Empty);
 
         ObsidianNote? known = await store.GetNoteAsync(path, cancellationToken).ConfigureAwait(false);
         Guid koukiId = known?.KoukiId
@@ -371,14 +374,8 @@ public sealed class ObsidianAppendHandler(
             return new JsonObject
             {
                 ["appended"] = true,
-                ["changed"] = true,
                 ["path"] = path,
-                ["noteId"] = edit.Note.Id.ToString("D"),
-                ["changeId"] = edit.Change.Id.ToString("D"),
-                ["changeKind"] = edit.Change.ChangeKind,
-                ["hashAfter"] = edit.Change.HashAfter,
                 ["length"] = after.Length,
-                ["bytes"] = Encoding.UTF8.GetByteCount(after),
             };
         }
         catch
