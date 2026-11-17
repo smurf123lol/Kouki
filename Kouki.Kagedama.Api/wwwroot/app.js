@@ -63,6 +63,10 @@ const state = {
     detailId: null,
     detailSig: null,
     audioUrls: new Map(),
+    wakeQueue: [],
+    wakeCurrent: null,
+    wakeLastId: null,
+    wakeBlobUrl: null,
     timer: null,
 };
 
@@ -204,10 +208,11 @@ async function playPhraseAudio(id) {
 /* ---------- сводка ---------- */
 
 async function refreshTally() {
-    const [tasks, questions, review, actions, telemetry] = await Promise.allSettled([
+    const [tasks, questions, review, wakeStats, actions, telemetry] = await Promise.allSettled([
         api('/api/tasks?limit=200'),
         api('/api/questions?limit=100'),
         api('/api/classifications?unresolved=true&limit=100'),
+        api('/api/v1/telemetry/stats'),
         api('/api/actions?limit=100'),
         api('/api/telemetry?hours=24'),
     ]);
@@ -215,10 +220,11 @@ async function refreshTally() {
     setCount('count-tasks', tasks.status === 'fulfilled' ? tasks.value.length : NaN);
     setCount('count-questions', questions.status === 'fulfilled' ? questions.value.length : NaN);
     setCount('count-review', review.status === 'fulfilled' ? review.value.length : NaN);
+    setCount('count-wake', wakeStats.status === 'fulfilled' && wakeStats.value ? wakeStats.value.reviewQueueCount : NaN);
     setCount('count-actions', actions.status === 'fulfilled' ? actions.value.length : NaN);
     setCount('count-telemetry', telemetry.status === 'fulfilled' && telemetry.value?.totals ? telemetry.value.totals.requests : NaN);
 
-    const auth = [tasks, questions, review, actions, telemetry].some((result) => result.status === 'rejected' && result.reason instanceof AuthError);
+    const auth = [tasks, questions, review, wakeStats, actions, telemetry].some((result) => result.status === 'rejected' && result.reason instanceof AuthError);
     if (auth) throw new AuthError('нет токена');
 }
 
@@ -965,6 +971,90 @@ async function transcribeFile() {
     }
 }
 
+/* ---------- аудит вейк-ворда ---------- */
+
+async function loadWake() {
+    try {
+        const stats = await api('/api/v1/telemetry/stats');
+        $('wake-meta').textContent = `Очередь: ${stats.reviewQueueCount} | Не-речь (auto): ${stats.autoNoiseCount} | Размечено: ${stats.labeledCount} | Всего: ${stats.totalSamples}`;
+        
+        if (!state.wakeQueue || state.wakeQueue.length === 0) {
+            const queue = await api('/api/v1/telemetry/review-queue?limit=50');
+            state.wakeQueue = Array.isArray(queue) ? queue : [];
+        }
+        await renderWakeSample();
+    } catch (error) {
+        $('wake-meta').textContent = 'Ошибка загрузки: ' + error.message;
+    }
+}
+
+async function renderWakeSample() {
+    if (!state.wakeQueue || state.wakeQueue.length === 0) {
+        state.wakeCurrent = null;
+        $('wake-card').hidden = true;
+        $('wake-empty').hidden = false;
+        return;
+    }
+    state.wakeCurrent = state.wakeQueue.shift();
+    const cur = state.wakeCurrent;
+    $('wake-card').hidden = false;
+    $('wake-empty').hidden = true;
+
+    $('wake-m-id').textContent = cur.sampleId;
+    $('wake-m-station').textContent = cur.stationId;
+    $('wake-m-trigger').textContent = cur.triggerType;
+    $('wake-m-scores').textContent = `${cur.l1Score.toFixed(2)} / ${cur.l2Score.toFixed(2)}`;
+    $('wake-m-thresholds').textContent = `${cur.l1Threshold.toFixed(2)} / ${cur.l2Threshold.toFixed(2)}`;
+    $('wake-m-time').textContent = new Date(cur.capturedAtUnixMs).toLocaleTimeString();
+
+    try {
+        const audioRes = await fetch('/api/v1/telemetry/audio/' + encodeURIComponent(cur.sampleId), {
+            headers: state.token ? { Authorization: 'Bearer ' + state.token } : {},
+        });
+        if (audioRes.ok) {
+            const blob = await audioRes.blob();
+            if (state.wakeBlobUrl) URL.revokeObjectURL(state.wakeBlobUrl);
+            state.wakeBlobUrl = URL.createObjectURL(blob);
+            $('wake-audio').src = state.wakeBlobUrl;
+            $('wake-audio').play().catch(() => {});
+        }
+    } catch (e) {
+        console.error('Ошибка воспроизведения аудио вейк-ворда', e);
+    }
+}
+
+async function classifyWake(label) {
+    if (!state.wakeCurrent) return;
+    const sampleId = state.wakeCurrent.sampleId;
+    state.wakeLastId = sampleId;
+    try {
+        await api('/api/v1/telemetry/classify/' + encodeURIComponent(sampleId), {
+            method: 'POST',
+            body: JSON.stringify({ label }),
+        });
+        await refreshTally();
+        const stats = await api('/api/v1/telemetry/stats');
+        $('wake-meta').textContent = `Очередь: ${stats.reviewQueueCount} | Не-речь (auto): ${stats.autoNoiseCount} | Размечено: ${stats.labeledCount} | Всего: ${stats.totalSamples}`;
+        await renderWakeSample();
+    } catch (e) {
+        $('wake-meta').textContent = 'Ошибка разметки: ' + e.message;
+    }
+}
+
+async function undoWake() {
+    if (!state.wakeLastId) return;
+    try {
+        await api('/api/v1/telemetry/undo/' + encodeURIComponent(state.wakeLastId), {
+            method: 'POST',
+        });
+        state.wakeLastId = null;
+        state.wakeQueue = [];
+        await loadWake();
+    } catch (e) {
+        $('wake-meta').textContent = 'Ошибка отмены: ' + e.message;
+    }
+}
+
 /* ---------- переключение вкладок ---------- */
 
 async function switchTab(tab) {
@@ -975,6 +1065,7 @@ async function switchTab(tab) {
     $('panel-tasks').hidden = tab !== 'tasks';
     $('panel-questions').hidden = tab !== 'questions';
     $('panel-review').hidden = tab !== 'review';
+    $('panel-wake').hidden = tab !== 'wake';
     $('panel-intake').hidden = tab !== 'intake';
     $('panel-compare').hidden = tab !== 'compare';
     $('panel-actions').hidden = tab !== 'actions';
@@ -996,6 +1087,7 @@ async function reload(options = {}) {
         if (state.tab === 'tasks') await loadBoard();
         else if (state.tab === 'questions') await loadQuestions();
         else if (state.tab === 'review') await loadReview();
+        else if (state.tab === 'wake') await loadWake();
         else if (state.tab === 'compare') await loadClassifiers();
         else if (state.tab === 'actions') await loadActions($('actions-search')?.value.trim() || '');
         else if (state.tab === 'telemetry') await loadTelemetry();
@@ -1269,9 +1361,36 @@ $('save-token').addEventListener('click', async () => {
 
 $('refresh').addEventListener('click', () => reload({ force: true }));
 
+$('wake-btn-tp')?.addEventListener('click', () => classifyWake('TP'));
+$('wake-btn-confuser')?.addEventListener('click', () => classifyWake('CONFUSER'));
+$('wake-btn-speech')?.addEventListener('click', () => classifyWake('SPEECH_NEG'));
+$('wake-btn-noise')?.addEventListener('click', () => classifyWake('NOISE'));
+$('wake-btn-del')?.addEventListener('click', () => classifyWake('DISCARD'));
+$('wake-btn-undo')?.addEventListener('click', () => undoWake());
+
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && state.tab === 'intake') {
         $('intake-form').requestSubmit();
+    }
+    if (state.tab === 'wake') {
+        if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') return;
+        if (event.code === 'Space') {
+            event.preventDefault();
+            const audio = $('wake-audio');
+            if (audio) { if (audio.paused) audio.play(); else audio.pause(); }
+        } else if (event.key === '1') {
+            classifyWake('TP');
+        } else if (event.key === '2') {
+            classifyWake('CONFUSER');
+        } else if (event.key === '3') {
+            classifyWake('SPEECH_NEG');
+        } else if (event.key === '4') {
+            classifyWake('NOISE');
+        } else if (event.key === 'Delete' || event.key === 'Backspace') {
+            classifyWake('DISCARD');
+        } else if (event.key === 'z' || event.key === 'Z' || event.key === 'я' || event.key === 'Я') {
+            undoWake();
+        }
     }
 });
 

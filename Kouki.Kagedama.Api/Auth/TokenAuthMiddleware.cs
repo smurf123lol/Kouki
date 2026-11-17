@@ -112,6 +112,11 @@ public sealed class TokenAuthMiddleware(
             return header[Scheme.Length..].Trim();
         }
 
+        if (request.Query.TryGetValue("token", out var queryToken) && !string.IsNullOrWhiteSpace(queryToken))
+        {
+            return queryToken.ToString().Trim();
+        }
+
         return null;
     }
 
