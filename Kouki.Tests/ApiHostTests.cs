@@ -3,18 +3,24 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 
-using Kouki.Kagedama;
-using TaskFactory = Kouki.Kagedama.TaskFactory;
+using Kouki.Questions;
+using Kouki.Reminders;
+using TaskFactory = Kouki.Tasks.TaskFactory;
 using Kouki.Kagedama.Api;
 using Kouki.Kagedama.Api.Api;
 using Kouki.Kagedama.Api.Auth;
-using Kouki.Kagedama.Commands;
+using Kouki.Reminders.Commands;
+using Kouki.Reminders.DependencyInjection;
+using Kouki.Questions.Commands;
+using Kouki.Questions.DependencyInjection;
+using Kouki.Journal.Commands;
+using Kouki.Journal.DependencyInjection;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
 using Kouki.Mugura.Dispatcher;
 using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
-using Kouki.Ubusuna.DependencyInjection;
+using Kouki.Adapters.Console.DependencyInjection;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -25,6 +31,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using Kouki.Tasks;
+using Kouki.Tasks.Commands;
+using Kouki.Tasks.DependencyInjection;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -97,17 +106,30 @@ public sealed class ApiHostFixture : IAsyncLifetime
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<ICommandConfirmation, ApiCommandConfirmation>();
 
-        builder.Services.AddKoukiCore(new KoukiHostSettings
+        KoukiHostSettings hostSettings = new()
         {
+            CommandAssemblies =
+            [
+                typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+                typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
+                typeof(Kouki.Questions.Commands.AskHandler).Assembly,
+                typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
+            ],
             DatabasePath = DatabasePath,
             ConfidenceThreshold = 0.75,
             DefaultSource = TaskSources.Api,
             TagMode = TagModes.Extract,
-        });
+        };
+        builder.Services.AddKoukiCore(hostSettings);
+        // Дальше — как в боевом API: модули регистрируются хостами, композиция их не знает.
+        builder.Services.AddTasks(hostSettings.ToTaskModuleOptions());
+        builder.Services.AddReminders();
+        builder.Services.AddQuestions();
+        builder.Services.AddJournal();
 
         // Консольные адаптеры нужны InitializeKouki: контекст по умолчанию берёт из них
         // IFileSystem и ITerminal — без регистрации контекст не собрать.
-        builder.Services.AddUbusuna();
+        builder.Services.AddConsoleAdapters();
 
         // Метаданные маршрутов резолвятся целиком при первом запросе, поэтому все типы
         // параметров эндпоинтов обязаны быть в контейнере — даже те, чьи маршруты тест
@@ -117,7 +139,7 @@ public sealed class ApiHostFixture : IAsyncLifetime
         builder.Services.AddSingleton<ISpeechTranscriber, TestTranscriber>();
         builder.Services.AddSingleton<VoiceIntakeService>(sp => new VoiceIntakeService(
             sp.GetRequiredService<ISpeechTranscriber>(),
-            sp.GetRequiredService<TaskIntakeService>(),
+            sp.GetRequiredService<ITaskIntake>(),
             sp.GetRequiredService<ILogger<VoiceIntakeService>>()));
 
         _app = builder.Build();

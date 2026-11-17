@@ -14,12 +14,17 @@
 | `Shimi` (сборка `Kouki.Shimi`) | Абстракции среды выполнения: `IFileSystem`, `ITextFileSystem`, `IJsonFileSystem`, `ITerminal`, `IStateStore`, `ITelemetryLogger`, `ISpeechTranscriber`, `IExecutionContext`, `IContextRegistry`. |
 | `Kouki.Un` | Слух: `ISpeechTranscriber` и `SherpaSpeechTranscriber` (sherpa-onnx, Whisper, офлайн) под флагом сборки; без флага — заглушка `UnavailableSpeechTranscriber`. |
 | `Kouki.Yasabi` | Понимание: правила интентов (`RuleIntentClassifier`), журнал low-confidence (`IClassificationJournal`), маршрут «фраза → команда» (`IIntentRouter`). |
-| `Kouki.Ubusuna` | Платформенный слой: консольные адаптеры (`ConsoleFileSystem`, `ConsoleTerminal`) и `UbusunaBuilder` для регистрации контекстов. |
-| `Kouki.Kagedama` | Прикладной слой: `TaskIntakeService`, `IntakeOptions`, команды `list_tasks` / `complete_task`. Живёт вне транспортов. |
+| `Kouki.Adapters.Console` | Консольные адаптеры (`ConsoleFileSystem`, `ConsoleTerminal`) и DI-расширение `AddConsoleAdapters()`. |
+| `Kouki.Kagedama` | Композиция хостов: `KoukiHosting` (`AddKoukiCore`/`InitializeKouki`), `KoukiPaths`, `Transport` (ApiMapping/Responses), `ConsoleContextBuilder`. Предметки не содержит, на модули не ссылается. |
+| `Kouki.Tasks` | Модуль задач: приём фразы (`TaskIntakeService`, `IntakeOptions`, `IntakeRequestPolicy`), команды задач (`add_task`, `list_tasks`, …), заголовки и теги; `AddTasks()`. |
+| `Kouki.Reminders` | Модуль напоминаний: команды напоминаний и разбор времени (`ReminderTime`, `ReminderTimeZones`); `AddReminders()`. |
+| `Kouki.Questions` | Модуль вопросов: команда `ask`, голосовой приём (`VoiceIntakeService`), разбор и хранение аудио; `AddQuestions()`. |
+| `Kouki.Journal` | Модуль журнала: команды чтения журналов (`list_actions`, `list_classifications`, выгрузка датасета, телеметрия); `AddJournal()`. |
+| `Kouki.Dashboard` | Модуль дашборда: статика веб-панели (`wwwroot`) и её раздача (`DashboardStaticFiles`). |
 | `Kouki.Kagedama.Contracts` | Интерфейсы слоя данных без зависимостей: `ITaskStore`, `IActionLog`, `IClassificationJournal` и их записи. |
 | `Kouki.Kagedama.Data` | SQLite-хранилище: `SqliteTaskStore`, `SqliteClassificationJournal`, `SqliteActionLog`, `SqliteStateStore`, `DatabaseInitializer`. |
 | `Kouki.Kagedama.Api` | HTTP-хост: приём задач, задачи, журнал, bearer-токен. |
-| `Kouki.Kagedama.Mcp` | MCP-сервер stdio: семь инструментов `kouki_*` для агента DeepSeek Harness. |
+| `Kouki.Kagedama.Mcp` | MCP-сервер stdio: 11 инструментов `kouki_*` для агента DeepSeek Harness. |
 | `Kouki.Kagedama.Bot` | Telegram-бот: длинный опрос Bot API, отправка фраз в приём, ответ в чат. |
 | `dsh-kouki/` | Плагин DeepSeek Harness (JS, без внешних зависимостей): MCP-клиент и те же инструменты. |
 | `Kouki.Tests` | xUnit-тесты ядра, роутера, адаптеров, «Ясаби», сервера и бота. |
@@ -151,7 +156,7 @@ dotnet Kouki.Kagedama.Mcp/bin/Debug/net10.0/Kouki.Kagedama.Mcp.dll --database=С
 боевой конфиг, а не заготовка.
 
 Правила приёма фразы (`text` пустой/слишком длинный, неизвестный `source`) у API и MCP общие:
-`Kouki.Kagedama/IntakeRequestPolicy.cs`. При отказе API отвечает `400` с машиночитаемым
+`Kouki.Tasks/IntakeRequestPolicy.cs`. При отказе API отвечает `400` с машиночитаемым
 `code` (`missing-text`, `text-too-long`, `unknown-source`, `unknown-intent`), MCP —
 `isError: true` с тем же текстом.
 
@@ -201,8 +206,10 @@ var clock2 = context.GetRequiredService<IClock>("в логе");  // падает
 одной строкой — `services.AddKagedamaData(path)` — и регистрирует задачи, оба журнала и состояние.
 ## Дашборд (M5)
 
-`Kouki.Kagedama.Api/wwwroot` — дашборд без сборки и без npm: три файла (`index.html`,
-`styles.css`, `app.js`) и SVG-иконка. Внешний вид намеренно не «админка»: тёплая
+`Kouki.Dashboard/wwwroot` — дашборд без сборки и без npm: `index.html`, `styles.css`,
+`app.js`, SVG-иконка и `telemetry/`; раздачу и заголовок `Cache-Control: no-cache` задаёт
+`Kouki.Dashboard/DashboardStaticFiles.cs` (`Provider`/`Use`), в выход хоста статика
+приезжает транзитивно из модуля. Внешний вид намеренно не «админка»: тёплая
 бумажно-чернильная палитра, вертикальный корешок с названием, плитки-таблички со
 счётчиками и журнальная вёрстка списка (волосяные линейки, статус в отступе).
 

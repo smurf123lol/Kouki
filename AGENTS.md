@@ -16,17 +16,30 @@ Kouki — ядро голосового/текстового ассистент�
 Kouki.Shimi            — контракты окружения (файлы, терминал, состояние, речь)
 Kouki.Mugura           — команды: атрибуты, реестр, фабрика, диспетчер, роутеры
 Kouki.Un               — распознавание речи (sherpa-onnx, включается флагом сборки)
-Kouki.Ubusuna          — адаптеры окружения (консоль), конструктор контекста
+Kouki.Adapters.Console — адаптеры окружения (консоль: файлы, терминал)
 Kouki.Yasabi           — понимание фразы: правила, журнал вердиктов, маршрут «интент → команда»
 Kouki.Kagedama.Contracts — интерфейсы данных (без зависимостей вообще)
 Kouki.Kagedama.Data    — SQLite: задачи, журнал, действия, состояние
-Kouki.Kagedama         — прикладной слой: приём фразы, команды задач, аудит, единица работы
-Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты
+Kouki.Tasks            — модуль задач: команды задач, приём фразы, заголовки и теги (`AddTasks()`)
+Kouki.Reminders        — модуль напоминаний: команды напоминаний и разбор времени (`AddReminders()`)
+Kouki.Questions        — модуль вопросов: команда ответа, голосовой приём и аудио (`AddQuestions()`)
+Kouki.Journal          — модуль журнала: команды чтения журналов, разметка и выгрузка датасета (`AddJournal()`)
+Kouki.Dashboard        — модуль дашборда: статика веб-панели и её раздача (`DashboardStaticFiles`)
+Kouki.Kagedama         — только композиция: `KoukiHosting` (AddKoukiCore/InitializeKouki),
+                         `KoukiPaths`, `Transport` (ApiMapping/Responses), `ConsoleContextBuilder`;
+                         ProjectReference на модули у неё нет, сборки команд передают хосты
+Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты (composition root: `AddKoukiCore` + `Add<Module>()`)
 ```
 
 Правила: `Contracts` не ссылается ни на что; `Data` и `Yasabi` ссылаются на `Contracts`;
-ядро (`Shimi`, `Mugura`, `Un`, `Ubusuna`) не знает про задачи; хосты не содержат бизнес-логики —
-только транспорт и регистрацию.
+ядро (`Shimi`, `Mugura`, `Un`, `Adapters.Console`) не знает про предметку; модуль
+(`Kouki.Tasks`, `Kouki.Reminders`, `Kouki.Questions`, `Kouki.Journal`; `Kouki.Dashboard` —
+исключение, ему нужен только ASP.NET Core) ссылается на `Shimi`, `Mugura` и `Contracts`
+(а `Kouki.Tasks` ещё и на `Yasabi` — разбор фразы), но не на другой модуль;
+обмен между модулями — только через интерфейсы в `Contracts` (`ITaskIntake`, `ITaskFactory`)
+и DI; хосты не содержат бизнес-логики — только транспорт, регистрацию модулей и `AddKoukiCore`.
+Сборки команд задают хосты явно в `KoukiHostSettings.CommandAssemblies`: композиция модулей
+не знает, пустой список — ошибка запуска (`AddKoukiCore`), чтобы команды не исчезали молча.
 
 ## Граница ядра: Mugura — библиотека, а не приложение
 
@@ -50,15 +63,14 @@ Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты
 «это понадобится проекту, у которого нет задач?» Если нет, тип живёт выше (в `Kouki.Kagedama`
 или в самом продукте).
 
-**Положение `Kouki.Ubusuna` — вопрос открытый.** Формально это «базовая надстройка» продукта
-(консольные адаптеры + конструктор контекстов), логичнее заложить её в сам продукт, а часть
-инструментов позже переносить из `Kouki.Kagedama` в `Ubusuna` по мере разбора. Решение отложено;
-до него `Ubusuna` не обрастает прикладными понятиями (задачи, журнал, приём фразы) — только
-адаптеры окружения. Задача — T43 в `notes-updated\Задачи Kouki.md`.
+**Отдельная сборка `Ubusuna` растворена в T133.** Консольные адаптеры — отдельный проект
+`Kouki.Adapters.Console` (`AddConsoleAdapters()`), конструктор контекстов — `ConsoleContextBuilder`
+в `Kouki.Kagedama/Hosting`. Отдельной «базовой надстройки» продукта больше нет; адаптеры
+окружения не обрастают прикладными понятиями (задачи, журнал, приём фразы).
 
 ## Инварианты (если сомневаешься — так, и только так)
 
-1. **Задачу создаёт только `Kouki.Kagedama/TaskFactory.cs`.** Ни в команде, ни в приёме, ни в
+1. **Задачу создаёт только `Kouki.Tasks/TaskFactory.cs`.** Ни в команде, ни в приёме, ни в
    эндпоинте не собирай `TaskRecord` руками: разъедется статус, приоритет и заголовок.
    Первичные теги пишутся `ITagStore.AddAsync` в той же транзакции, что и задача (это делает
    `TaskIntakeService`), а не отдельной вставкой из хоста.
@@ -97,7 +109,7 @@ Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты
 12. **Человеку — человеческий текст.** Внешние ошибки (Telegram, HTTP, SQL) не уходят
     в чат как `ex.Message`: хост разбирает код ответа и берёт текст из
     `IntakeReplyFormatter`/`Describe`; сам `ex.Message` остаётся в логах.
-13. **Правила приёма живут в `Kouki.Kagedama/IntakeRequestPolicy.cs`.** Пустой текст,
+13. **Правила приёма живут в `Kouki.Tasks/IntakeRequestPolicy.cs`.** Пустой текст,
     лимит длины, источник по умолчанию и закрытый список интентов (`SessionIntents`)
     проверяются там, а не в эндпоинте, MCP-инструменте или боте; порог для поля
     `confident` берётся из `TaskIntakeService.ConfidenceThreshold`, а не из `IOptions`.
@@ -109,10 +121,11 @@ Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты
 
 | Нужно | Куда идти |
 | --- | --- |
-| новая команда | в проект-потребитель: здесь `Kouki.Kagedama/Commands/*`, тест рядом (`Kouki.Tests`); в чужом продукте — его собственный проект, `Kouki.Mugura` не трогаем |
+| новая команда | в модуль предметки: `Kouki.Tasks/Commands/*`, `Kouki.Reminders/Commands/*`, `Kouki.Questions/Commands/*`, `Kouki.Journal/Commands/*`, тест рядом (`Kouki.Tests`); в чужом продукте — его собственный проект, `Kouki.Mugura` не трогаем |
 | новый тип декоратора роутера (удалённый, с контекстами) | наследник `DelegatingRouter` в проекте-потребителе, не правка `StaticRouter` |
 | новый источник (телеграм, панель…) | `TaskSources` + валидация на границе |
-| новый HTTP-эндпоинт | `Kouki.Kagedama.Api/Api/ApiEndpoints.cs` + DTO в `ApiContracts.cs` |
+| новый HTTP-эндпоинт | `Kouki.Kagedama.Api/Api/ApiEndpoints.cs` + DTO в `ApiContracts.cs`; бизнес-логику — в модуль |
+| статика дашборда | `Kouki.Dashboard/wwwroot` |
 | новый MCP-инструмент | `Kouki.Kagedama.Mcp/KoukiMcpTools.cs` + дескриптор в `Tools` |
 | правило классификации | `Kouki.Yasabi/RuleIntentClassifier.cs` (`DefaultRules`) |
 | конфигурация | `KoukiServerOptions` (+ `appsettings.json`), секция `Kouki` одна на все хосты |
@@ -128,7 +141,7 @@ dotnet build   Kouki.slnx --no-restore -m:1 -nodeReuse:false     # 0 ошибо�
 - **Офлайн-окружение:** `dotnet restore` без флагов может падать молча («Ошибок: 0», код 1) —
   это многонодовый MSBuild, которому запрещены named pipes. Всегда `-m:1 -nodeReuse:false`.
 - **Тесты:** на Linux/сервере и в CI — обычный `dotnet test`, `[Theory]` разрешены и исполняются
-  (на 02.11.2026 — **445 тестов** на `master`). В песочнице Windows `dotnet test` недоступен
+  (на 17.11.2026 — **684 теста** на ветке T133). В песочнице Windows `dotnet test` недоступен
   (testhost падает на `OpenProcess`), там вспомогательный раннер `_scratch\testrun`, запуск
   `dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll`. Он исполняет только
   `[Fact]`, поэтому тест, который должен идти и на Windows, пиши `[Fact]` с циклом внутри.
@@ -319,8 +332,8 @@ cd ../_scratch/wt/kouki-t50-backup-timer && dotnet test Kouki.Tests/Kouki.Tests.
 - **Заметки** живут в `/srv/kouki-workspace/notes-updated` (и копия в
   `/srv/files/_kouki/notes-updated`). Двойного редактирования не держим: правит тот,
   кто делает задачу, второй читает.
-- **Тесты на Linux идут через `dotnet test`** (на 02.11.2026 — 445 тестов после T94 фазы 2 и инструментов разметки;
-  было 402 на master `98b776b`, `[Theory]` исполняются). Свой раннер `tools\test.ps1` нужен
+- **Тесты на Linux идут через `dotnet test`** (на 17.11.2026 — 684 теста на ветке T133;
+  было 445 после T94 фазы 2, `[Theory]` исполняются). Свой раннер `tools\test.ps1` нужен
   только на Windows, где `dotnet test` не может запуститься из-за песочницы.
 - **Разметка интентов — `tools/intents.sh` (сервер) и `tools/intents.ps1` (Windows)**:
   команды `check` (формат `labeled.jsonl`, распределение), `compare` (сверка с `rules+llm`

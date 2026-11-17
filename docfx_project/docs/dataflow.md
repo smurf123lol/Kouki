@@ -157,7 +157,7 @@ public interface IContextRegistry
 - `IStateStore` — `GetAsync<T>`, `SetAsync<T>`, `RemoveAsync`;
 - `ITelemetryLogger` — `LogEvent`, `LogError`.
 
-Реализации — `Kouki.Ubusuna.Adapters`: `ConsoleFileSystem` (корень + защита от выхода за него), `ConsoleTerminal` (`ArgumentList`, кроссплатформенный shell, код выхода и stderr в исключении). Регистрация — `AddUbusuna()` или `UbusunaBuilder`.
+Реализации — `Kouki.Adapters.Console`: `ConsoleFileSystem` (корень + защита от выхода за него), `ConsoleTerminal` (`ArgumentList`, кроссплатформенный shell, код выхода и stderr в исключении). Регистрация — `AddConsoleAdapters()` или `ConsoleContextBuilder`.
 
 ### 11. Полный цикл
 
@@ -214,8 +214,8 @@ ESP32 ────┤→ Kouki.Kagedama.Api /api/intake ──→ TaskIntakeServ
                                                 └→ ITaskStore / IClassificationJournal / IActionLog
 ```
 
-- Хендлеры команд (`list_tasks`, `complete_task`) и приём живут в `Kouki.Kagedama`, а не в
-  веб-проекте: этим же классом пользуются MCP-сервер и тесты.
+- Хендлеры команд (`list_tasks`, `complete_task`, …) и приём живут в модулях (`Kouki.Tasks`,
+  `Kouki.Reminders` и т.д.), а не в веб-проекте: этим же классом пользуются MCP-сервер и тесты.
 - Все уверенные интенты идут в диспатчер; создание задачи — обычная команда `add_task`,
   она помечает ответ `"created": true`. Задачу сам приём создаёт только для неуверенных фраз
   (статус `needs_review`) — команды для них не существует.
@@ -250,18 +250,18 @@ var must  = context!.GetRequiredService<IClock>("в логе"); // исключ�
 
 ```
 POST /api/voice?source=station&intent=add_task  (тело — WAV целиком)
-  WavReader.TryParse           → WavAudio (16 кГц, моно, 16 бит) | 415
+  WavReader.TryParse           → WavAudio (16 кГц, моно, 16 бит) | 415   # Kouki.Questions
   ISpeechTranscriber           → TranscriptionResult (текст, уверенность или null)
   FileAudioStore.SaveAsync     → audio/{source}/{yyyyMMdd}/{HHmmss}_{guid}.wav
   journal.AnnotateAudioAsync   → classifications.asr_confidence / audio_path / source
-  VoiceIntakeService.AcceptAsync(..., intentHint)
+  VoiceIntakeService.AcceptAsync(..., intentHint)                       # Kouki.Questions
       intake.IntakeAsync(text, source, ct, asrConfidence, audioPath, intentHint)
-  TaskIntakeService.IntakeAsync
+  TaskIntakeService.IntakeAsync                                         # Kouki.Tasks
       classify → intent → (команда → IRouter → handler) | add_task | needs_review
   IActionLog.RecordAsync       → actions(kind=intake, outcome, duration_ms)
 ```
 
-Новые типы: `WavAudio`/`WavReader` (Kouki.Kagedama), `IAudioStore`/`FileAudioStore`, `VoiceIntakeResult(Transcription, Intake, AudioPath, Error)`, `VoiceResponse` в контрактах API, `IExecutionContext.GetRequiredService<T>()` и `AddService<T>()` для расширяемых контекстов, `AnnotateAudioAsync`/`ListLabeledAsync` в журнале, `TaskTitles.Make` (чистит только края фразы).
+Новые типы: `WavAudio`/`WavReader`, `IAudioStore`/`FileAudioStore`, `VoiceIntakeResult(Transcription, Intake, AudioPath, Error)` — все в `Kouki.Questions`, `VoiceResponse` в контрактах API, `IExecutionContext.GetRequiredService<T>()` и `AddService<T>()` для расширяемых контекстов, `AnnotateAudioAsync`/`ListLabeledAsync` в журнале, `TaskTitles.Make` (чистит только края фразы).
 
 `IntakeAsync` вырос необязательными параметрами (`asrConfidence`, `audioPath`, `intentHint`), но остался единственной точкой приёма: текст из Telegram, дашборда и голоса проходит один и тот же путь, отличаются только источник и наличие аудио. Порога на уверенность распознавания нет — маршрут решает классификатор интента, а вероятность (если модель её отдаст) остаётся метаданными.
 

@@ -23,13 +23,18 @@
     <ProjectReference Include="..\Kouki.Kagedama.Mcp\Kouki.Kagedama.Mcp.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Data\Kouki.Kagedama.Data.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama\Kouki.Kagedama.csproj" />
+    <ProjectReference Include="..\Kouki.Dashboard\Kouki.Dashboard.csproj" />
+    <ProjectReference Include="..\Kouki.Tasks\Kouki.Tasks.csproj" />
+    <ProjectReference Include="..\Kouki.Reminders\Kouki.Reminders.csproj" />
+    <ProjectReference Include="..\Kouki.Questions\Kouki.Questions.csproj" />
+    <ProjectReference Include="..\Kouki.Journal\Kouki.Journal.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Bot\Kouki.Kagedama.Bot.csproj" />
     <ProjectReference Include="..\Kouki.Kotae\Kouki.Kotae.csproj" />
     <ProjectReference Include="..\Kouki.Mugura\Kouki.Mugura.csproj" />
     <ProjectReference Include="..\Kouki.Un\Kouki.Un.csproj" />
     <ProjectReference Include="..\Kouki.Yasabi\Kouki.Yasabi.csproj" />
     <ProjectReference Include="..\Shimi\Shimi.csproj" />
-    <ProjectReference Include="..\Ubusuna\Ubusuna.csproj" />
+    <ProjectReference Include="..\Adapters.Console\Kouki.Adapters.Console.csproj" />
     <ProjectReference Include="..\tools\Kouki.IntentDataset\Kouki.IntentDataset.csproj" />
   </ItemGroup>
 

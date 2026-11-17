@@ -5,17 +5,23 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 
-using Kouki.Kagedama;
+using Kouki.Questions;
+using Kouki.Reminders;
 using Kouki.Kagedama.Api;
 using Kouki.Kagedama.Api.Api;
 using Kouki.Kagedama.Api.Auth;
 using Kouki.Kagedama.Api.Services;
-using Kouki.Kagedama.Commands;
+using Kouki.Reminders.Commands;
+using Kouki.Reminders.DependencyInjection;
+using Kouki.Questions.Commands;
+using Kouki.Questions.DependencyInjection;
+using Kouki.Journal.Commands;
+using Kouki.Journal.DependencyInjection;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
 using Kouki.Mugura.Dispatcher;
 using Kouki.Shimi.ServiceAbstractions;
-using Kouki.Ubusuna.DependencyInjection;
+using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Un;
 
 using Microsoft.AspNetCore.Builder;
@@ -27,6 +33,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using Kouki.Tasks;
+using Kouki.Tasks.DependencyInjection;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -246,17 +254,30 @@ public sealed class FirmwareEndpointTests
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddSingleton<ICommandConfirmation, ApiCommandConfirmation>();
 
-            builder.Services.AddKoukiCore(new KoukiHostSettings
+            KoukiHostSettings hostSettings = new()
             {
+                CommandAssemblies =
+                [
+                    typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+                    typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
+                    typeof(Kouki.Questions.Commands.AskHandler).Assembly,
+                    typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
+                ],
                 DatabasePath = dbPath,
                 DefaultSource = TaskSources.Api,
-            });
-            builder.Services.AddUbusuna();
+            };
+            builder.Services.AddKoukiCore(hostSettings);
+            builder.Services.AddTasks(hostSettings.ToTaskModuleOptions());
+            // Как в боевом хосте: модули регистрируются здесь, композиция их не знает.
+            builder.Services.AddReminders();
+            builder.Services.AddQuestions();
+            builder.Services.AddJournal();
+            builder.Services.AddConsoleAdapters();
             builder.Services.AddUn();
             builder.Services.AddSingleton<ISpeechTranscriber, TestTranscriber>();
             builder.Services.AddSingleton<VoiceIntakeService>(sp => new VoiceIntakeService(
                 sp.GetRequiredService<ISpeechTranscriber>(),
-                sp.GetRequiredService<TaskIntakeService>(),
+                sp.GetRequiredService<ITaskIntake>(),
                 sp.GetRequiredService<ILogger<VoiceIntakeService>>()));
 
             WebApplication app = builder.Build();

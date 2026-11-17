@@ -1,8 +1,11 @@
-using Kouki.Kagedama;
+using Kouki.Questions;
+using Kouki.Reminders;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
+using Kouki.Tasks;
+using Kouki.Tasks.DependencyInjection;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -63,12 +66,17 @@ public sealed class TagModeTests
         KoukiHostSettings settings = new()
         {
             DatabasePath = TempDatabasePath(),
+            CommandAssemblies =
+            [
+                typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+            ],
             TagMode = TagModes.Extract,
             TagModeBySource = new Dictionary<string, string> { [TaskSources.Station] = TagModes.Keep },
         };
 
         var services = new ServiceCollection();
         services.AddKoukiCore(settings);
+        services.AddTasks(settings.ToTaskModuleOptions());
 
         using ServiceProvider provider = services.BuildServiceProvider();
         IntakeOptions options = provider.GetRequiredService<IntakeOptions>();

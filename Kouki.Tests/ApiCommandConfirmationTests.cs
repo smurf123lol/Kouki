@@ -1,9 +1,12 @@
 using Kouki.Kagedama.Api.Api;
-using Kouki.Kagedama.Commands;
+using Kouki.Reminders.Commands;
+using Kouki.Questions.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Mugura.Registry;
 
 using Microsoft.AspNetCore.Http;
 
+using Kouki.Tasks.Commands;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -12,7 +15,7 @@ namespace Kouki.Tests;
 /// </summary>
 public sealed class ApiCommandConfirmationTests
 {
-    private static readonly CommandRegistry Registry = new(new[] { typeof(CancelReminderHandler).Assembly });
+    private static readonly CommandRegistry Registry = new(new[] { typeof(CancelReminderHandler).Assembly, typeof(ListTasksHandler).Assembly });
 
     [Fact]
     public async Task Cascade_without_confirm_is_rejected()

@@ -6,7 +6,8 @@ Kouki — это набор библиотек для создания авто�
 
 - **Kouki.Mugura** — ядро оркестрации команд: реестр, фабрика DTO, валидация, диспетчер, роутеры.
 - **Kouki.Shimi** (`Shimi.csproj`) — абстракции окружения (`IFileSystem`, `ITerminal`, `IStateStore`, `ITelemetryLogger`) и подсистема контекстов выполнения.
-- **Kouki.Ubusuna** — готовые адаптеры (`ConsoleFileSystem`, `ConsoleTerminal`), `UbusunaBuilder` и DI-расширения.
+- **Kouki.Adapters.Console** — готовые консольные адаптеры (`ConsoleFileSystem`, `ConsoleTerminal`) и DI-расширение `AddConsoleAdapters()`.
+- **Kouki.Tasks / Kouki.Reminders / Kouki.Questions / Kouki.Journal / Kouki.Dashboard** — модули предметки: задачи, напоминания, вопросы, журнал и статика дашборда.
 - **Kouki.Tests** — xUnit-тесты (реестр, фабрика, валидация, роутер, адаптеры, потокобезопасность).
 - **Kouki.Kagedama.Api / Kouki.Kagedama.Mcp / Kouki.Kagedama.Bot** — точки входа: HTTP-хост с дашбордом, MCP-сервер для агента, Telegram-бот.
 
@@ -22,11 +23,11 @@ Kouki — это набор библиотек для создания авто�
 ## Быстрый старт
 
 ```csharp
-services.AddMugura(typeof(PingHandler).Assembly);
+services.AddMugura(typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly);
 services.AddShimiContext();
 
 var router = provider.GetRequiredService<IRouter>();
-var result = await router.RouteAsync("ping", null, context);
+var result = await router.RouteAsync("list_tasks", null, context);
 ```
 
 Создайте хендлер с атрибутом `[Command]`, зарегистрируйте через `AddMugura` и вызывайте `IRouter.RouteAsync`. Подробнее — в руководстве по разработке.

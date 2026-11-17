@@ -5,15 +5,20 @@ using Kouki.Kagedama.Api;
 using Kouki.Kagedama.Api.Api;
 using Kouki.Kagedama.Api.Auth;
 using Kouki.Kagedama.Api.Services;
-using Kouki.Kagedama;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
 using Kouki.Mugura.Dispatcher;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
-using Kouki.Ubusuna;
-using Kouki.Ubusuna.DependencyInjection;
+using Kouki.Tasks;
+using Kouki.Tasks.DependencyInjection;
+using Kouki.Questions;
+using Kouki.Reminders.DependencyInjection;
+using Kouki.Questions.DependencyInjection;
+using Kouki.Journal.DependencyInjection;
+using Kouki.Adapters.Console.DependencyInjection;
+using Kouki.Dashboard;
 using Kouki.Yasabi;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -129,19 +134,44 @@ if (!serverOptions.RequestLogEnabled)
     builder.Services.AddSingleton<IRequestLog>(NullRequestLog.Instance);
 }
 
-// Одна композиция домена на все хосты: хранилище, команды, контексты, классификатор, приём.
-builder.Services.AddKoukiCore(new KoukiHostSettings
+// Одна композиция на все хосты: ядро (хранилище, контексты, классификатор)
+// и модуль задач (команды задач, приём фразы, заголовки и теги).
+KoukiHostSettings hostSettings = new()
 {
     DatabasePath = databasePath,
     ConfidenceThreshold = threshold,
     DefaultSource = TaskSources.Api,
     Answerer = answererOptions,
     IntentLlm = intentLlmOptions,
+    // Композиция не знает модулей: сборки с командами перечисляет хост.
+    CommandAssemblies =
+    [
+        typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+        typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
+        typeof(Kouki.Questions.Commands.AskHandler).Assembly,
+        typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
+    ],
     TagMode = serverOptions.TagMode,
     TagModeBySource = new Dictionary<string, string>(serverOptions.TagModeBySource, StringComparer.OrdinalIgnoreCase),
     IntentModelDirectory = serverOptions.IntentModelDirectory,
+};
+builder.Services.AddKoukiCore(hostSettings);
+builder.Services.AddTasks(new TaskModuleOptions
+{
+    ConfidenceThreshold = hostSettings.ConfidenceThreshold,
+    DefaultSource = hostSettings.DefaultSource,
+    TagMode = hostSettings.TagMode,
+    TagModeBySource = hostSettings.TagModeBySource,
+    IntentLlm = hostSettings.IntentLlm,
 });
-builder.Services.AddUbusuna();
+builder.Services.AddReminders();
+builder.Services.AddQuestions(new QuestionsModuleOptions
+{
+    StoreAudio = serverOptions.StoreAudio,
+    AudioDirectory = serverOptions.AudioDirectory,
+});
+builder.Services.AddJournal();
+builder.Services.AddConsoleAdapters();
 
 // Голос: без пакета sherpa-onnx работает заглушка (503 на /api/voice),
 // с -p:KoukiEnableSherpa=true подключается настоящее распознавание.
@@ -161,24 +191,7 @@ string? speechFallbackReason = speech.SpeechFallbackReason;
 string? voiceFallbackReason = speech.VoiceFallbackReason;
 
 // Голос: распознавание приходит из Kouki.Un (пока заглушка), склейка — VoiceIntakeService.
-builder.Services.AddSingleton<IAudioStore>(sp =>
-{
-    KoukiServerOptions serverOptions = sp.GetRequiredService<IOptions<KoukiServerOptions>>().Value;
-    return new FileAudioStore(
-        serverOptions.AudioDirectory,
-        sp.GetRequiredService<IClassificationJournal>(),
-        sp.GetRequiredService<ILogger<FileAudioStore>>());
-});
-
-builder.Services.AddSingleton(sp =>
-{
-    KoukiServerOptions serverOptions = sp.GetRequiredService<IOptions<KoukiServerOptions>>().Value;
-    return new VoiceIntakeService(
-        sp.GetRequiredService<ISpeechTranscriber>(),
-        sp.GetRequiredService<TaskIntakeService>(),
-        sp.GetRequiredService<ILogger<VoiceIntakeService>>(),
-        serverOptions.StoreAudio ? sp.GetRequiredService<IAudioStore>() : null);
-});
+// Хранилище аудио и сам приём регистрирует модуль вопросов (AddQuestions с опциями выше).
 
 // Срок хранения аудио — настройка (Kouki:AudioRetentionDays, по умолчанию 30 дней).
 builder.Services.AddHostedService<AudioRetentionService>();

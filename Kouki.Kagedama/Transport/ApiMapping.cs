@@ -168,16 +168,19 @@ public static class ApiMapping
             record.DurationMs);
     }
 
-    /// <summary>Результат приёма фразы → ответ хоста.</summary>
+    /// <summary>Результат приёма в объёме контракта → ответ хоста.</summary>
     /// <param name="result">Что вернул приём.</param>
     /// <param name="confidenceThreshold">Порог, по которому считалось поле <c>confident</c>.</param>
-    public static IntakeResponse ToResponse(IntakeResult result, double confidenceThreshold)
+    public static IntakeResponse ToResponse(IntakeOutcome result, double confidenceThreshold)
     {
         ArgumentNullException.ThrowIfNull(result);
 
+        bool confident = result.Route.Intent.Intent != IntentResult.Unclassified
+            && result.Route.Intent.Score >= confidenceThreshold;
+
         return new IntakeResponse(
             result.Task is null ? null : ToDto(result.Task, result.Tags),
-            ToDto(result.Route.Intent, confidenceThreshold),
+            new IntentDto(result.Route.Intent.Intent, result.Route.Intent.Score, result.Route.Intent.Model, confident),
             result.Route.CommandName,
             result.Route.Executed,
             result.Outcome,

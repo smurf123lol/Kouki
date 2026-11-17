@@ -3,13 +3,17 @@ using System.Text.Json.Nodes;
 
 using Microsoft.Data.Sqlite;
 
-using Kouki.Kagedama.Commands;
+using Kouki.Reminders.Commands;
+using Kouki.Questions.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 using Kouki.Mugura.Attributes;
 
-using TaskFactory = Kouki.Kagedama.TaskFactory;
+using TaskFactory = Kouki.Tasks.TaskFactory;
 
+using Kouki.Tasks;
+using Kouki.Tasks.Commands;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -48,14 +52,14 @@ public sealed class TaskTreeCommandTests : IDisposable
     public async Task Add_task_with_parent_creates_subtask_in_parent_tree()
     {
         var store = new SqliteTaskStore(_databasePath);
-        var handler = new Kouki.Kagedama.Commands.AddTaskHandler(store);
+        var handler = new Kouki.Tasks.Commands.AddTaskHandler(store);
 
         JsonNode parentResult = await handler.HandleAsync(
-            new Kouki.Kagedama.Commands.AddTaskCommand("корень", TaskSources.Dashboard));
+            new Kouki.Tasks.Commands.AddTaskCommand("корень", TaskSources.Dashboard));
         Guid parentId = Guid.Parse(parentResult["taskId"]!.GetValue<string>());
 
         JsonNode childResult = await handler.HandleAsync(
-            new Kouki.Kagedama.Commands.AddTaskCommand("шаг", TaskSources.Dashboard, parentId, TaskPriorities.High));
+            new Kouki.Tasks.Commands.AddTaskCommand("шаг", TaskSources.Dashboard, parentId, TaskPriorities.High));
 
         Assert.Null(childResult["error"]);
         Assert.True(childResult["created"]!.GetValue<bool>());
@@ -75,10 +79,10 @@ public sealed class TaskTreeCommandTests : IDisposable
     public async Task Add_task_with_missing_parent_returns_human_error()
     {
         var store = new SqliteTaskStore(_databasePath);
-        var handler = new Kouki.Kagedama.Commands.AddTaskHandler(store);
+        var handler = new Kouki.Tasks.Commands.AddTaskHandler(store);
 
         JsonNode result = await handler.HandleAsync(
-            new Kouki.Kagedama.Commands.AddTaskCommand("сирота", TaskSources.Dashboard, Guid.NewGuid()));
+            new Kouki.Tasks.Commands.AddTaskCommand("сирота", TaskSources.Dashboard, Guid.NewGuid()));
 
         Assert.Equal("Родительская задача не найдена.", result["error"]!.GetValue<string>());
         Assert.Empty(await store.ListAsync(null, 100));

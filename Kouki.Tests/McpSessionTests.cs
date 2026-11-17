@@ -1,14 +1,20 @@
 using System.Text.Json.Nodes;
-using Kouki.Kagedama;
+using Kouki.Questions;
+using Kouki.Questions.DependencyInjection;
+using Kouki.Reminders;
+using Kouki.Reminders.DependencyInjection;
+using Kouki.Journal.DependencyInjection;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 using Kouki.Kagedama.Hosting;
 using Kouki.Kagedama.Mcp;
 using Kouki.Shimi.Context;
-using Kouki.Ubusuna.DependencyInjection;
+using Kouki.Adapters.Console.DependencyInjection;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
+using Kouki.Tasks;
+using Kouki.Tasks.DependencyInjection;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -29,12 +35,25 @@ public sealed class McpSessionTests : IDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         // Адаптеры консоли — то же, что получает настоящий MCP-хост: контексту нужны файлы и терминал.
-        services.AddUbusuna();
-        services.AddKoukiCore(new KoukiHostSettings
+        services.AddConsoleAdapters();
+        KoukiHostSettings hostSettings = new()
         {
+            CommandAssemblies =
+            [
+                typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+                typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
+                typeof(Kouki.Questions.Commands.AskHandler).Assembly,
+                typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
+            ],
             DatabasePath = Path.Combine(_directory, "kouki.sqlite"),
             DefaultSource = TaskSources.Mcp,
-        });
+        };
+        services.AddKoukiCore(hostSettings);
+        services.AddTasks(hostSettings.ToTaskModuleOptions());
+        // Как в боевом хосте: модули регистрируются здесь, композиция их не знает.
+        services.AddReminders();
+        services.AddQuestions();
+        services.AddJournal();
 
         _provider = services.BuildServiceProvider();
         KoukiHosting.InitializeKouki(_provider, "mcp");

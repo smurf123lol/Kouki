@@ -5,6 +5,7 @@ using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Transport;
 using Kouki.Mugura.Dispatcher;
 using Kouki.Shimi.Context;
+using Kouki.Tasks;
 using Kouki.Yasabi;
 
 namespace Kouki.Kagedama.Mcp;
@@ -251,7 +252,7 @@ public sealed class KoukiMcpTools
 
         // Ответ собирает один и тот же маппинг, что и для HTTP: иначе поля снова разъедутся
         // (в прежней ручной сборке не было priority, source и meta).
-        if (ApiMapping.ToJson(ApiMapping.ToResponse(result, _intake.ConfidenceThreshold)) is not JsonObject payload)
+        if (ApiMapping.ToJson(ApiMapping.ToResponse(TaskIntakeAdapter.ToOutcome(result), _intake.ConfidenceThreshold)) is not JsonObject payload)
         {
             return new JsonObject { ["outcome"] = result.Outcome };
         }

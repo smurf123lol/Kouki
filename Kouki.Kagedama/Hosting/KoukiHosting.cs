@@ -1,5 +1,4 @@
 using System.Reflection;
-using Kouki.Kagedama.Commands;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 using Kouki.Mugura.DependencyInjection;
@@ -25,13 +24,17 @@ public sealed record KoukiHostSettings
     public required string DatabasePath { get; init; }
 
     /// <summary>Порог уверенности распознавания; ниже него фраза уходит на разбор.</summary>
-    public double ConfidenceThreshold { get; init; } = IntakeOptions.DefaultConfidenceThreshold;
+    public double ConfidenceThreshold { get; init; } = IntakeDefaults.ConfidenceThreshold;
 
     /// <summary>Источник фраз, если запрос его не указал, см. <see cref="TaskSources"/>.</summary>
     public string DefaultSource { get; init; } = TaskSources.Api;
 
-    /// <summary>Сборки, где искать команды; по умолчанию — сборка домена.</summary>
-    public IReadOnlyList<Assembly> CommandAssemblies { get; init; } = new[] { typeof(AddTaskHandler).Assembly };
+    /// <summary>
+    /// Сборки, где искать команды. Список задаёт хост: композиция не знает модулей и их
+    /// командных сборок, поэтому значение по умолчанию пустое, а регистрация без него
+    /// падает с понятной ошибкой — «команды молча исчезли» недопустимо.
+    /// </summary>
+    public IReadOnlyList<Assembly> CommandAssemblies { get; init; } = Array.Empty<Assembly>();
 
     /// <summary>Ответчик на вопросы; <c>null</c> или выключенный провайдер — команда <c>ask</c> отвечает заглушкой.</summary>
     public KotaeOptions? Answerer { get; init; }
@@ -51,12 +54,6 @@ public sealed record KoukiHostSettings
     public double HybridFallbackBelow { get; init; } = 0.95d;
 
     /// <summary>
-    /// Часовой пояс человека для напоминаний (IANA или имя Windows).
-    /// <c>null</c> — переменная окружения <c>KOUKI_TIMEZONE</c>, а если её нет — пояс сервера.
-    /// </summary>
-    public string? TimeZone { get; init; }
-
-    /// <summary>
     /// Каталог с моделью классификации интентов RuBERT (rubert-tiny2-intents.onnx, vocab.txt).
     /// </summary>
     public string? IntentModelDirectory { get; init; }
@@ -72,6 +69,7 @@ public sealed record KoukiHostSettings
     /// </summary>
     public IReadOnlyDictionary<string, string> TagModeBySource { get; init; } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
 }
 
 /// <summary>
@@ -124,8 +122,9 @@ public static class KoukiHosting
         : $"Неизвестный режим тегов '{mode}' (или источник '{source}') в Kouki:TagMode[BySource]. Допустимые режимы: {AllowedTagModes}.";
 
     /// <summary>
-    /// Регистрирует домен: хранилище, команды, контексты, классификатор, приём.
-    /// Голос, MCP-транспорт и прочие надстройки хост добавляет сам.
+    /// Регистрирует композицию хоста: хранилище, контексты, классификатор.
+    /// Сборки команд берутся из настроек (<c>CommandAssemblies</c>) — предметные команды живут в модулях.
+    /// Голос, дашборд, MCP-транспорт и прочие надстройки хост добавляет сам, через <c>Add&lt;Module&gt;()</c>.
     /// </summary>
     /// <param name="services">Коллекция сервисов.</param>
     /// <param name="settings">Настройки хоста.</param>
@@ -136,9 +135,14 @@ public static class KoukiHosting
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.DatabasePath);
         ValidateTagModes(settings);
 
-        Assembly[] assemblies = settings.CommandAssemblies.Count == 0
-            ? new[] { typeof(AddTaskHandler).Assembly }
-            : settings.CommandAssemblies.ToArray();
+        if (settings.CommandAssemblies.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "KoukiHostSettings.CommandAssemblies пуст: хост обязан явно перечислить сборки модулей с командами. " +
+                "В текущей композиции — сборки модулей задач, напоминаний, вопросов и журнала.");
+        }
+
+        Assembly[] assemblies = settings.CommandAssemblies.ToArray();
 
         services.AddSingleton(settings);
         services.AddKagedamaData(settings.DatabasePath);
@@ -168,35 +172,7 @@ public static class KoukiHosting
                 }
             }
         });
-        services.AddSingleton(new IntakeOptions
-        {
-            ConfidenceThreshold = settings.ConfidenceThreshold,
-            DefaultSource = settings.DefaultSource,
-            TagMode = settings.TagMode,
-            TagModeBySource = settings.TagModeBySource,
-            AsyncModelTagging = true,
-        });
-        services.AddSingleton<TaskIntakeService>();
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton(_ => ReminderTimeZones.Resolve(settings.TimeZone));
-        services.TryAddSingleton<ITaskTitleGenerator>(sp =>
-        {
-            if (settings.IntentLlm is { Enabled: true } llm)
-            {
-                return new LlmTaskTitleGenerator(new HttpClient(), llm.Endpoint, llm.Model, RuleTaskTitleGenerator.Instance);
-            }
-
-            return RuleTaskTitleGenerator.Instance;
-        });
-        services.TryAddSingleton<ITaskTagGenerator>(sp =>
-        {
-            if (settings.IntentLlm is { Enabled: true } llm)
-            {
-                return new LlmTaskTagGenerator(new HttpClient(), llm.Endpoint, llm.Model);
-            }
-
-            return NullTaskTagGenerator.Instance;
-        });
 
         // Ответчик подключается всегда: без ключа это DisabledAnswerer, и в
         // диагностике видно причину, а команда ask отвечает заглушкой.

@@ -18,6 +18,11 @@
   <Project Path="Kouki.Mugura/Kouki.Mugura.csproj" />
   <Project Path="Kouki.Un/Kouki.Un.csproj" />
   <Project Path="Kouki.Yasabi/Kouki.Yasabi.csproj" />
+  <Project Path="Kouki.Tasks/Kouki.Tasks.csproj" />
+  <Project Path="Kouki.Reminders/Kouki.Reminders.csproj" />
+  <Project Path="Kouki.Questions/Kouki.Questions.csproj" />
+  <Project Path="Kouki.Journal/Kouki.Journal.csproj" />
+  <Project Path="Kouki.Dashboard/Kouki.Dashboard.csproj" />
   <Project Path="Shimi/Shimi.csproj" />
-  <Project Path="Ubusuna/Ubusuna.csproj" Id="59534aff-3df5-4886-a61f-ba65fd48b84d" />
+  <Project Path="Adapters.Console/Kouki.Adapters.Console.csproj" />
 </Solution>

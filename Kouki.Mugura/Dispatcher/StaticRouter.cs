@@ -106,7 +106,7 @@ public class StaticRouter : IRouter
         {
             return Error(
                 "No execution context: pass IExecutionContext to RouteAsync or register " +
-                "IContextRegistry with a default context via AddShimiContext / UbusunaBuilder.");
+                "IContextRegistry with a default context (AddShimiContext or a host-specific builder).");
         }
 
         var validatorType = typeof(ICommandValidator<>).MakeGenericType(entry.CommandType);

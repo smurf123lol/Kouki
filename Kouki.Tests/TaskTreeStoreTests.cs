@@ -1,11 +1,13 @@
 using Microsoft.Data.Sqlite;
 
-using Kouki.Kagedama;
+using Kouki.Questions;
+using Kouki.Reminders;
 
-using TaskFactory = Kouki.Kagedama.TaskFactory;
+using TaskFactory = Kouki.Tasks.TaskFactory;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 
+using Kouki.Tasks;
 namespace Kouki.Tests;
 
 /// <summary>

@@ -3,15 +3,19 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
-using Kouki.Kagedama;
+using Kouki.Questions;
+using Kouki.Questions.Commands;
+using Kouki.Reminders.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Kagedama.Contracts;
-using Kouki.Kagedama.Commands;
+using Kouki.Tasks.Commands;
 using Kouki.Kagedama.Data;
 using Kouki.Kagedama.Transport;
 using Kouki.Kagedama.Api.Services;
 using MuguraRouter = Kouki.Mugura.Dispatcher.IRouter;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
+using Kouki.Tasks;
 using Kouki.Yasabi;
 using Microsoft.Extensions.Options;
 
@@ -174,7 +178,7 @@ public static class ApiEndpoints
             return Results.BadRequest(new { code = ex.Code, error = ex.Message });
         }
 
-        return Results.Ok(ToResponse(result, intake.ConfidenceThreshold));
+        return Results.Ok(ToResponse(TaskIntakeAdapter.ToOutcome(result), intake.ConfidenceThreshold));
     }
 
     /// <summary>
@@ -387,7 +391,7 @@ public static class ApiEndpoints
         return Results.Ok(response);
     }
 
-    private static IntakeResponse ToResponse(IntakeResult result, double confidenceThreshold)
+    private static IntakeResponse ToResponse(IntakeOutcome result, double confidenceThreshold)
         => ApiMapping.ToResponse(result, confidenceThreshold);
 
     /// <summary>

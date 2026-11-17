@@ -1,15 +1,19 @@
-using Kouki.Kagedama;
-using Kouki.Kagedama.Commands;
+using Kouki.Questions;
+using Kouki.Reminders;
+using Kouki.Reminders.Commands;
+using Kouki.Questions.Commands;
+using Kouki.Journal.Commands;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
 using Kouki.Shimi.ServiceAbstractions;
-using Kouki.Ubusuna.Commands;
 using Kouki.Yasabi;
 using Microsoft.Extensions.DependencyInjection;
 
+using Kouki.Tasks;
+using Kouki.Tasks.Commands;
 namespace Kouki.Tests;
 
 /// <summary>
@@ -158,9 +162,7 @@ public sealed class VoiceIntakeTests : IDisposable
         DatabaseInitializer.Initialize(databasePath);
 
         services.AddKagedamaData(databasePath);
-        services.AddMugura(
-            typeof(PingHandler).Assembly,
-            typeof(ListTasksHandler).Assembly);
+        services.AddMugura(typeof(Kouki.Tasks.Commands.ListTasksHandler).Assembly, typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly, typeof(Kouki.Questions.Commands.AskHandler).Assembly);
         services.AddShimiContext();
         services.AddYasabi();
         services.AddSingleton(new IntakeOptions());
@@ -170,9 +172,10 @@ public sealed class VoiceIntakeTests : IDisposable
         services.AddSingleton<Microsoft.Extensions.Logging.ILogger<FileAudioStore>>(
             Microsoft.Extensions.Logging.Abstractions.NullLogger<FileAudioStore>.Instance);
         services.AddSingleton<TaskIntakeService>();
+        services.AddSingleton<ITaskIntake>(sp => new TaskIntakeAdapter(sp.GetRequiredService<TaskIntakeService>()));
         services.AddSingleton(sp => new VoiceIntakeService(
             sp.GetRequiredService<ISpeechTranscriber>(),
-            sp.GetRequiredService<TaskIntakeService>(),
+            sp.GetRequiredService<ITaskIntake>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<VoiceIntakeService>>(),
             new FileAudioStore(
                 Path.Combine(_directory, "audio"),

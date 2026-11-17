@@ -9,8 +9,12 @@ using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
 using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
-using Kouki.Ubusuna;
-using Kouki.Ubusuna.DependencyInjection;
+using Kouki.Tasks;
+using Kouki.Tasks.DependencyInjection;
+using Kouki.Reminders.DependencyInjection;
+using Kouki.Questions.DependencyInjection;
+using Kouki.Journal.DependencyInjection;
+using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Yasabi;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -76,7 +80,8 @@ configuration.GetSection($"{section}:TagModeBySource").Bind(tagModeBySource);
 
 // Хранилище, команды и контекст собираются общим слоем: MCP и API в одном процессе
 // работают одинаково, различается только транспорт и источник.
-services.AddKoukiCore(new KoukiHostSettings
+// Команды живут в четырёх модулях: задачи, напоминания, вопросы и журнал.
+KoukiHostSettings hostSettings = new()
 {
     DatabasePath = databasePath,
     ConfidenceThreshold = threshold,
@@ -84,14 +89,28 @@ services.AddKoukiCore(new KoukiHostSettings
     Answerer = answererOptions,
     CommandAssemblies =
     [
-        typeof(Kouki.Ubusuna.Commands.PingHandler).Assembly,
-        typeof(Kouki.Kagedama.Commands.ListTasksHandler).Assembly,
+        typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+        typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
+        typeof(Kouki.Questions.Commands.AskHandler).Assembly,
+        typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
     ],
     TagMode = tagMode,
     TagModeBySource = tagModeBySource,
+};
+services.AddKoukiCore(hostSettings);
+services.AddTasks(new TaskModuleOptions
+{
+    ConfidenceThreshold = hostSettings.ConfidenceThreshold,
+    DefaultSource = hostSettings.DefaultSource,
+    TagMode = hostSettings.TagMode,
+    TagModeBySource = hostSettings.TagModeBySource,
+    IntentLlm = hostSettings.IntentLlm,
 });
+services.AddReminders();
+services.AddQuestions();
+services.AddJournal();
 
-services.AddUbusuna();
+services.AddConsoleAdapters();
 services.AddUn();
 services.AddSingleton<KoukiMcpTools>();
 services.AddSingleton<McpSession>();

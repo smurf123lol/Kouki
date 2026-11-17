@@ -2,7 +2,7 @@
   "metadata": [
     {
       "src": [
-        { "files": ["Shimi/*.csproj", "Kouki.Mugura/*.csproj", "Ubusuna/*.csproj"], "src": "../" }
+        { "files": ["Shimi/*.csproj", "Kouki.Mugura/*.csproj", "Adapters.Console/*.csproj", "Kouki.Tasks/*.csproj", "Kouki.Reminders/*.csproj", "Kouki.Questions/*.csproj", "Kouki.Journal/*.csproj"], "src": "../" }
       ],
       "dest": "api"
     },

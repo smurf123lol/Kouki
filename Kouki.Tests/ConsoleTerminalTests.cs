@@ -1,4 +1,4 @@
-using Kouki.Ubusuna.Adapters;
+using Kouki.Adapters.Console;
 
 namespace Kouki.Tests;
 
