@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
 using Kouki.Questions;
+using Kouki.Questions.DependencyInjection;
 using Kouki.Reminders;
+using Kouki.Reminders.DependencyInjection;
+using Kouki.Journal.DependencyInjection;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 using Kouki.Kagedama.Hosting;
@@ -47,6 +50,10 @@ public sealed class McpSessionTests : IDisposable
         };
         services.AddKoukiCore(hostSettings);
         services.AddTasks(hostSettings.ToTaskModuleOptions());
+        // Как в боевом хосте: модули регистрируются здесь, композиция их не знает.
+        services.AddReminders();
+        services.AddQuestions();
+        services.AddJournal();
 
         _provider = services.BuildServiceProvider();
         KoukiHosting.InitializeKouki(_provider, "mcp");

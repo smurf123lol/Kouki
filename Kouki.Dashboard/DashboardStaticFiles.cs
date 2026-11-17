@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 
-namespace Kouki.Kagedama.Api;
+namespace Kouki.Dashboard;
 
 /// <summary>Отдача <c>wwwroot</c> дашборда.</summary>
 public static class DashboardStaticFiles

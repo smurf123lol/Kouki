@@ -11,7 +11,14 @@
 Kouki.Mugura/          ядро команд: атрибуты, реестр, фабрика, валидаторы, диспетчер, роутеры
 Shimi/                 абстракции среды выполнения и контексты
 Adapters.Console/      консольные адаптеры
-Kouki.Kagedama*/       прикладной слой, контракты, SQLite-хранилище
+Kouki.Kagedama.Contracts/    интерфейсы данных, статусы, исходы (без зависимостей)
+Kouki.Kagedama.Data/         SQLite-хранилище
+Kouki.Kagedama/              композиция: KoukiHosting, пути, транспорт
+Kouki.Tasks/                 модуль задач: приём фразы, команды задач
+Kouki.Reminders/             модуль напоминаний
+Kouki.Questions/             модуль вопросов: ответы, голос, аудио
+Kouki.Journal/               модуль журнала
+Kouki.Dashboard/             модуль дашборда: статика веб-панели
 Kouki.Kagedama.Api/          HTTP-хост: приём, задачи, журнал, голос, дашборд
 Kouki.Kagedama.Mcp/          MCP-сервер stdio для агента
 Kouki.Kagedama.Bot/    Telegram-бот

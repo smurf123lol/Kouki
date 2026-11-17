@@ -24,6 +24,7 @@ Kouki.Tasks            — модуль задач: команды задач, �
 Kouki.Reminders        — модуль напоминаний: команды напоминаний и разбор времени (`AddReminders()`)
 Kouki.Questions        — модуль вопросов: команда ответа, голосовой приём и аудио (`AddQuestions()`)
 Kouki.Journal          — модуль журнала: команды чтения журналов, разметка и выгрузка датасета (`AddJournal()`)
+Kouki.Dashboard        — модуль дашборда: статика веб-панели и её раздача (`DashboardStaticFiles`)
 Kouki.Kagedama         — только композиция: `KoukiHosting` (AddKoukiCore/InitializeKouki),
                          `KoukiPaths`, `Transport` (ApiMapping/Responses), `ConsoleContextBuilder`;
                          ProjectReference на модули у неё нет, сборки команд передают хосты
@@ -32,8 +33,9 @@ Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты (composition root:
 
 Правила: `Contracts` не ссылается ни на что; `Data` и `Yasabi` ссылаются на `Contracts`;
 ядро (`Shimi`, `Mugura`, `Un`, `Adapters.Console`) не знает про предметку; модуль
-(`Kouki.Tasks`, `Kouki.Reminders`, `Kouki.Questions`, `Kouki.Journal`) ссылается на `Shimi`,
-`Mugura` и `Contracts` (а `Kouki.Tasks` ещё и на `Yasabi` — разбор фразы), но не на другой модуль;
+(`Kouki.Tasks`, `Kouki.Reminders`, `Kouki.Questions`, `Kouki.Journal`; `Kouki.Dashboard` —
+исключение, ему нужен только ASP.NET Core) ссылается на `Shimi`, `Mugura` и `Contracts`
+(а `Kouki.Tasks` ещё и на `Yasabi` — разбор фразы), но не на другой модуль;
 обмен между модулями — только через интерфейсы в `Contracts` (`ITaskIntake`, `ITaskFactory`)
 и DI; хосты не содержат бизнес-логики — только транспорт, регистрацию модулей и `AddKoukiCore`.
 Сборки команд задают хосты явно в `KoukiHostSettings.CommandAssemblies`: композиция модулей
@@ -119,10 +121,11 @@ Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты (composition root:
 
 | Нужно | Куда идти |
 | --- | --- |
-| новая команда | в проект-потребитель: здесь `Kouki.Kagedama/Commands/*`, тест рядом (`Kouki.Tests`); в чужом продукте — его собственный проект, `Kouki.Mugura` не трогаем |
+| новая команда | в модуль предметки: `Kouki.Tasks/Commands/*`, `Kouki.Reminders/Commands/*`, `Kouki.Questions/Commands/*`, `Kouki.Journal/Commands/*`, тест рядом (`Kouki.Tests`); в чужом продукте — его собственный проект, `Kouki.Mugura` не трогаем |
 | новый тип декоратора роутера (удалённый, с контекстами) | наследник `DelegatingRouter` в проекте-потребителе, не правка `StaticRouter` |
 | новый источник (телеграм, панель…) | `TaskSources` + валидация на границе |
-| новый HTTP-эндпоинт | `Kouki.Kagedama.Api/Api/ApiEndpoints.cs` + DTO в `ApiContracts.cs` |
+| новый HTTP-эндпоинт | `Kouki.Kagedama.Api/Api/ApiEndpoints.cs` + DTO в `ApiContracts.cs`; бизнес-логику — в модуль |
+| статика дашборда | `Kouki.Dashboard/wwwroot` |
 | новый MCP-инструмент | `Kouki.Kagedama.Mcp/KoukiMcpTools.cs` + дескриптор в `Tools` |
 | правило классификации | `Kouki.Yasabi/RuleIntentClassifier.cs` (`DefaultRules`) |
 | конфигурация | `KoukiServerOptions` (+ `appsettings.json`), секция `Kouki` одна на все хосты |
@@ -138,7 +141,7 @@ dotnet build   Kouki.slnx --no-restore -m:1 -nodeReuse:false     # 0 ошибо�
 - **Офлайн-окружение:** `dotnet restore` без флагов может падать молча («Ошибок: 0», код 1) —
   это многонодовый MSBuild, которому запрещены named pipes. Всегда `-m:1 -nodeReuse:false`.
 - **Тесты:** на Linux/сервере и в CI — обычный `dotnet test`, `[Theory]` разрешены и исполняются
-  (на 02.11.2026 — **445 тестов** на `master`). В песочнице Windows `dotnet test` недоступен
+  (на 17.11.2026 — **684 теста** на ветке T133). В песочнице Windows `dotnet test` недоступен
   (testhost падает на `OpenProcess`), там вспомогательный раннер `_scratch\testrun`, запуск
   `dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll`. Он исполняет только
   `[Fact]`, поэтому тест, который должен идти и на Windows, пиши `[Fact]` с циклом внутри.
@@ -329,8 +332,8 @@ cd ../_scratch/wt/kouki-t50-backup-timer && dotnet test Kouki.Tests/Kouki.Tests.
 - **Заметки** живут в `/srv/kouki-workspace/notes-updated` (и копия в
   `/srv/files/_kouki/notes-updated`). Двойного редактирования не держим: правит тот,
   кто делает задачу, второй читает.
-- **Тесты на Linux идут через `dotnet test`** (на 02.11.2026 — 445 тестов после T94 фазы 2 и инструментов разметки;
-  было 402 на master `98b776b`, `[Theory]` исполняются). Свой раннер `tools\test.ps1` нужен
+- **Тесты на Linux идут через `dotnet test`** (на 17.11.2026 — 684 теста на ветке T133;
+  было 445 после T94 фазы 2, `[Theory]` исполняются). Свой раннер `tools\test.ps1` нужен
   только на Windows, где `dotnet test` не может запуститься из-за песочницы.
 - **Разметка интентов — `tools/intents.sh` (сервер) и `tools/intents.ps1` (Windows)**:
   команды `check` (формат `labeled.jsonl`, распределение), `compare` (сверка с `rules+llm`

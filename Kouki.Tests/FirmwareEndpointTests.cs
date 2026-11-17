@@ -12,8 +12,11 @@ using Kouki.Kagedama.Api.Api;
 using Kouki.Kagedama.Api.Auth;
 using Kouki.Kagedama.Api.Services;
 using Kouki.Reminders.Commands;
+using Kouki.Reminders.DependencyInjection;
 using Kouki.Questions.Commands;
+using Kouki.Questions.DependencyInjection;
 using Kouki.Journal.Commands;
+using Kouki.Journal.DependencyInjection;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
 using Kouki.Mugura.Dispatcher;
@@ -265,6 +268,10 @@ public sealed class FirmwareEndpointTests
             };
             builder.Services.AddKoukiCore(hostSettings);
             builder.Services.AddTasks(hostSettings.ToTaskModuleOptions());
+            // Как в боевом хосте: модули регистрируются здесь, композиция их не знает.
+            builder.Services.AddReminders();
+            builder.Services.AddQuestions();
+            builder.Services.AddJournal();
             builder.Services.AddConsoleAdapters();
             builder.Services.AddUn();
             builder.Services.AddSingleton<ISpeechTranscriber, TestTranscriber>();

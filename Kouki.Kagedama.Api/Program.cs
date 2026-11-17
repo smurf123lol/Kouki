@@ -18,6 +18,7 @@ using Kouki.Reminders.DependencyInjection;
 using Kouki.Questions.DependencyInjection;
 using Kouki.Journal.DependencyInjection;
 using Kouki.Adapters.Console.DependencyInjection;
+using Kouki.Dashboard;
 using Kouki.Yasabi;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -155,9 +156,20 @@ KoukiHostSettings hostSettings = new()
     IntentModelDirectory = serverOptions.IntentModelDirectory,
 };
 builder.Services.AddKoukiCore(hostSettings);
-builder.Services.AddTasks(hostSettings.ToTaskModuleOptions());
+builder.Services.AddTasks(new TaskModuleOptions
+{
+    ConfidenceThreshold = hostSettings.ConfidenceThreshold,
+    DefaultSource = hostSettings.DefaultSource,
+    TagMode = hostSettings.TagMode,
+    TagModeBySource = hostSettings.TagModeBySource,
+    IntentLlm = hostSettings.IntentLlm,
+});
 builder.Services.AddReminders();
-builder.Services.AddQuestions();
+builder.Services.AddQuestions(new QuestionsModuleOptions
+{
+    StoreAudio = serverOptions.StoreAudio,
+    AudioDirectory = serverOptions.AudioDirectory,
+});
 builder.Services.AddJournal();
 builder.Services.AddConsoleAdapters();
 
@@ -179,24 +191,7 @@ string? speechFallbackReason = speech.SpeechFallbackReason;
 string? voiceFallbackReason = speech.VoiceFallbackReason;
 
 // Голос: распознавание приходит из Kouki.Un (пока заглушка), склейка — VoiceIntakeService.
-builder.Services.AddSingleton<IAudioStore>(sp =>
-{
-    KoukiServerOptions serverOptions = sp.GetRequiredService<IOptions<KoukiServerOptions>>().Value;
-    return new FileAudioStore(
-        serverOptions.AudioDirectory,
-        sp.GetRequiredService<IClassificationJournal>(),
-        sp.GetRequiredService<ILogger<FileAudioStore>>());
-});
-
-builder.Services.AddSingleton(sp =>
-{
-    KoukiServerOptions serverOptions = sp.GetRequiredService<IOptions<KoukiServerOptions>>().Value;
-    return new VoiceIntakeService(
-        sp.GetRequiredService<ISpeechTranscriber>(),
-        sp.GetRequiredService<ITaskIntake>(),
-        sp.GetRequiredService<ILogger<VoiceIntakeService>>(),
-        serverOptions.StoreAudio ? sp.GetRequiredService<IAudioStore>() : null);
-});
+// Хранилище аудио и сам приём регистрирует модуль вопросов (AddQuestions с опциями выше).
 
 // Срок хранения аудио — настройка (Kouki:AudioRetentionDays, по умолчанию 30 дней).
 builder.Services.AddHostedService<AudioRetentionService>();

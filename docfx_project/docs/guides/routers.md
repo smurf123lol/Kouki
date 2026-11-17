@@ -67,7 +67,7 @@ services.AddSingleton<IRouter>(sp => new LoggingRouter(
 ## Планируемые роутеры
 
 `RemoteRouter` (HTTP/WebSocket) и `MushiRouter` (маршрутизация по домену/интенту)
-описаны в `architecture.md`, но в коде ещё не реализованы. Папка `Adapters.Console/Routers` — заготовка.
+описаны в `architecture.md`, но в коде ещё не реализованы и отдельной папки под них нет.
 
 ## Контексты
 

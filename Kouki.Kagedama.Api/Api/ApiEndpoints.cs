@@ -178,7 +178,7 @@ public static class ApiEndpoints
             return Results.BadRequest(new { code = ex.Code, error = ex.Message });
         }
 
-        return Results.Ok(ToResponse(result, intake.ConfidenceThreshold));
+        return Results.Ok(ToResponse(TaskIntakeAdapter.ToOutcome(result), intake.ConfidenceThreshold));
     }
 
     /// <summary>
@@ -390,9 +390,6 @@ public static class ApiEndpoints
 
         return Results.Ok(response);
     }
-
-    private static IntakeResponse ToResponse(IntakeResult result, double confidenceThreshold)
-        => ApiMapping.ToResponse(result, confidenceThreshold);
 
     private static IntakeResponse ToResponse(IntakeOutcome result, double confidenceThreshold)
         => ApiMapping.ToResponse(result, confidenceThreshold);

@@ -28,6 +28,18 @@ public sealed class TaskIntakeAdapter(TaskIntakeService intake) : ITaskIntake
             tags,
             continueDialogue).ConfigureAwait(false);
 
+        return ToOutcome(result);
+    }
+
+    /// <summary>
+    /// Полный результат модуля → результат в объёме контракта: хостам нужен только он.
+    /// </summary>
+    /// <param name="result">Результат приёма модуля задач.</param>
+    /// <returns>Результат в объёме <see cref="IntakeOutcome"/>.</returns>
+    public static IntakeOutcome ToOutcome(IntakeResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
         return new IntakeOutcome(
             result.Task,
             new IntakeRouteView(

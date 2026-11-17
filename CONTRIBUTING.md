@@ -53,8 +53,13 @@ dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll
 | `Kouki.Yasabi` | классификация фразы (правила), журнал вердиктов, `IIntentRouter` |
 | `Kouki.Kagedama.Contracts` | интерфейсы данных, статусы, приоритеты, источники, исходы |
 | `Kouki.Kagedama.Data` | SQLite: сессия, единица работы, четыре хранилища, схема |
-| `Kouki.Kagedama` | приём фразы, команды задач, аудит действий, сборка DI хостов |
-| `Kouki.Kagedama.Api` | HTTP + дашборд (`wwwroot`) |
+| `Kouki.Kagedama` | композиция хостов: `KoukiHosting`, пути, транспорт; предметки нет |
+| `Kouki.Tasks` | модуль задач: приём фразы, команды задач, заголовки и теги |
+| `Kouki.Reminders` | модуль напоминаний: команды и разбор времени |
+| `Kouki.Questions` | модуль вопросов: `ask`, голосовой приём, аудио |
+| `Kouki.Journal` | модуль журнала: команды чтения журналов и разметка |
+| `Kouki.Dashboard` | модуль дашборда: статика веб-панели |
+| `Kouki.Kagedama.Api` | HTTP-хост; дашборд подключается модулем `Kouki.Dashboard` |
 | `Kouki.Kagedama.Mcp` | MCP-сервер по stdio для агентов |
 | `Kouki.Kagedama.Bot` | Telegram-бот |
 | `tools\Kouki.SpeechLab` | синтез/распознавание для проверок без микрофона |

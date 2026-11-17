@@ -97,8 +97,8 @@ Kouki — модульная платформа для оркестрации к
 
 ### 5. Приложения (Kagedama)
 
-- **Kagedama.api** — HTTP-хост: приём текста и голоса, задачи, журнал классификаций, действия, `/api/context`, дашборд (`wwwroot`, без сборки фронтенда).
-- **Kagedama.mcp** — MCP-сервер stdio (семь инструментов `kouki_*`) для агента DeepSeek Harness; лог идёт в stderr, чтобы не мешать JSON-RPC.
+- **Kagedama.api** — HTTP-хост: приём текста и голоса, задачи, журнал классификаций, действия, `/api/context`, дашборд (статика модуля `Kouki.Dashboard`, без сборки фронтенда).
+- **Kagedama.mcp** — MCP-сервер stdio (11 инструментов `kouki_*`) для агента DeepSeek Harness; лог идёт в stderr, чтобы не мешать JSON-RPC.
 - **Kouki.Kagedama.Bot** — Telegram-бот: long polling, фраза уходит в приём, ответ возвращается в чат.
 
 Расширение Visual Studio (`Kagedama.vs`) из решения убрано: проект таргетил `net8.0-windows8.0` и требовал VS SDK, то есть ломал сборку на Linux. Возвращается отдельной задачей в MVP.
@@ -154,18 +154,23 @@ Kouki — модульная платформа для оркестрации к
 | Проект | Роль | Ключевые зависимости |
 | --- | --- | --- |
 | `Kouki.Kagedama.Data` | SQLite-хранилище: `ITaskStore`, `IClassificationJournal`, `IActionLog`, `DatabaseInitializer` | Dapper, Microsoft.Data.Sqlite |
-| `Kouki.Kagedama` | прикладной слой: `TaskIntakeService`, команды `list_tasks`/`complete_task`, `IntakeOptions` | Mugura, Yasabi, Data |
-| `Kagedama.api` | ASP.NET Core: HTTP API, дашборд (`wwwroot`), bearer-токен | Kagedama, Data |
-| `Kagedama.mcp` | MCP-сервер поверх stdio: шесть инструментов `kouki_*` | Kagedama, Data |
+| `Kouki.Kagedama` | композиция: `KoukiHosting`, `KoukiPaths`, `Transport`, `ConsoleContextBuilder`; предметки нет | Mugura, Yasabi, Data, Kotae |
+| `Kouki.Tasks` | модуль задач: `TaskIntakeService`, `IntakeOptions`, `IntakeRequestPolicy`, команды задач, заголовки и теги | Contracts, Mugura, Yasabi |
+| `Kouki.Reminders` | модуль напоминаний: команды и разбор времени | Contracts, Mugura |
+| `Kouki.Questions` | модуль вопросов: `ask`, голосовой приём, аудио | Contracts, Mugura |
+| `Kouki.Journal` | модуль журнала: команды чтения журналов, разметка, выгрузка датасета | Contracts, Mugura |
+| `Kouki.Dashboard` | модуль дашборда: статика веб-панели и её раздача | — |
+| `Kagedama.api` | ASP.NET Core: HTTP API, bearer-токен; дашборд из `Kouki.Dashboard` | Kagedama, модули, Data |
+| `Kagedama.mcp` | MCP-сервер поверх stdio: 11 инструментов `kouki_*` | Kagedama, модули, Data |
 | `Kouki.Kagedama.Bot` | Telegram long polling | HTTP API (без пакетов) |
 | `dsh-kouki` | плагин DSH: MCP-клиент, регистрирует инструменты в агенте | `@deepseek-ai/cordis` |
 
 Все входы — Telegram, ESP32-станция, дашборд, агент через MCP — сходятся в один путь:
-`TaskIntakeService.IntakeAsync` → `Kouki.Yasabi` (классификация) → `StaticRouter` (исполнение)
+`TaskIntakeService.IntakeAsync` (модуль `Kouki.Tasks`) → `Kouki.Yasabi` (классификация) → `StaticRouter` (исполнение)
 → `Kouki.Kagedama.Data` (задача + журнал классификаций + журнал действий). Подробности
 в `docs/dataflow.md` (разделы 16–24) и в `README.md`.
 
-Дашборд — статика без сборки (`Kouki.Kagedama.Api/wwwroot`): токен закрывает `/api/*`, страница и
+Дашборд — статика без сборки (`Kouki.Dashboard/wwwroot`): токен закрывает `/api/*`, страница и
 ассеты открыты, чтобы браузер мог загрузить интерфейс. С T78 задача видна на доске Kanban:
 пять колонок (`new`, `in_progress`, `needs_review`, `done`, `cancelled`), перетаскивание через
 `POST /api/tasks/{id}/move`, подзадачи — чек-листом в карточке (таблица `task_trees`, колонки
@@ -201,11 +206,11 @@ Kouki — модульная платформа для оркестрации к
 
 `POST /api/voice` принимает WAV целиком — так его отдаёт станция на ESP32-S3 (фраза по кнопке, без wake-word). Формат один: PCM 16 бит, моно, 16 кГц; всё остальное — `415` с перечислением того, что пришло, потому что молчаливое пересэмплирование скрыло бы ошибку клиента.
 
-Порядок: `WavReader.TryParse` → `ISpeechTranscriber.TranscribeAsync` → `FileAudioStore.SaveAsync` (если `StoreAudio`) → `VoiceIntakeService.AcceptAsync` → `TaskIntakeService.IntakeAsync(text, "voice", asrConfidence, audioPath, intentHint)` → запись в `actions`. Коды: `413` больше `MaxVoiceBytes` (5 МБ) или `MaxVoiceSeconds` (30 с), `415` не тот формат, `422` речь не распознана, `503` распознавание не подключено.
+Порядок: `WavReader.TryParse` (`Kouki.Questions`) → `ISpeechTranscriber.TranscribeAsync` → `FileAudioStore.SaveAsync` (если `StoreAudio`, `Kouki.Questions`) → `VoiceIntakeService.AcceptAsync` (`Kouki.Questions`) → `TaskIntakeService.IntakeAsync(text, "voice", asrConfidence, audioPath, intentHint)` (`Kouki.Tasks`) → запись в `actions`. Коды: `413` больше `MaxVoiceBytes` (5 МБ) или `MaxVoiceSeconds` (30 с), `415` не тот формат, `422` речь не распознана, `503` распознавание не подключено.
 
 Интент сообщает сессия, а не текст. Станция шлёт `POST /api/voice?source=station&intent=add_task` — это значит «открыт режим записи», и фраза становится задачей целиком: из неё ничего не вырезается. Отдельного «слоя понимания императива» нет намеренно — регулярка не отличает «Запиши задачу купить хлеб» от «Задача проекта — сдать отчёт», а вычитание слов без этого слоя портит фразу необратимо. `TaskIntakeService.IntakeAsync(..., string? intentHint)` перекрывает результат классификатора (`intent with { Intent = hint, Score = 1, Model += "+session" }`), журнал классификации всё равно пишется. Без подсказки фраза идёт через классификатор, а если он не уверен — уходит в разбор целиком. То же поле (`"intent"`) принимает `/api/intake`.
 
-Порог один, и он про смысл. `IntakeOptions.ConfidenceThreshold` (0.75) отвечает на вопрос «поняли ли фразу»; отдельного порога на уверенность распознавания нет. Причин две: sherpa-onnx вероятность не отдаёт (в `TranscriptionResult.Confidence` приходит `null`), а решение «на разбор или нет» всё равно должен принимать классификатор интента — плохо расслышанная, но понятая команда полезнее, чем разбор ради самой уверенности. Если модель когда-нибудь начнёт отдавать вероятность, она попадёт в `meta.asrConfidence` и `classifications.asr_confidence` как метаданные, но маршрут не изменит.
+Порог один, и он про смысл. `IntakeOptions.ConfidenceThreshold` (0.75, модуль `Kouki.Tasks`) отвечает на вопрос «поняли ли фразу»; отдельного порога на уверенность распознавания нет. Причин две: sherpa-onnx вероятность не отдаёт (в `TranscriptionResult.Confidence` приходит `null`), а решение «на разбор или нет» всё равно должен принимать классификатор интента — плохо расслышанная, но понятая команда полезнее, чем разбор ради самой уверенности. Если модель когда-нибудь начнёт отдавать вероятность, она попадёт в `meta.asrConfidence` и `classifications.asr_confidence` как метаданные, но маршрут не изменит.
 
 Распознавание — `sherpa-onnx` (Whisper, офлайн). Пакет подключается флагом `-p:KoukiEnableSherpa=true`, потому что тянет нативные библиотеки под RID; без флага собирается заглушка `UnavailableSpeechTranscriber`, сервер работает, `/api/voice` отвечает `503` с причиной. Модель не в репозитории: `scripts/fetch-asr-model.ps1` скачивает `whisper-small` с GitHub releases, путь задаётся `Kouki__SpeechModelDirectory`. Загрузка ленивая: ошибка «модель не найдена» приходит на первую фразу, а не при старте.
 

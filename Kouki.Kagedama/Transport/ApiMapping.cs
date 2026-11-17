@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Kouki.Kagedama.Contracts;
-using Kouki.Tasks;
 using Kouki.Yasabi;
 
 namespace Kouki.Kagedama.Transport;
@@ -167,23 +166,6 @@ public static class ApiMapping
             ParseMeta(record.ResultJson),
             record.Error,
             record.DurationMs);
-    }
-
-    /// <summary>Результат приёма фразы → ответ хоста.</summary>
-    /// <param name="result">Что вернул приём.</param>
-    /// <param name="confidenceThreshold">Порог, по которому считалось поле <c>confident</c>.</param>
-    public static IntakeResponse ToResponse(IntakeResult result, double confidenceThreshold)
-    {
-        ArgumentNullException.ThrowIfNull(result);
-
-        return new IntakeResponse(
-            result.Task is null ? null : ToDto(result.Task, result.Tags),
-            ToDto(result.Route.Intent, confidenceThreshold),
-            result.Route.CommandName,
-            result.Route.Executed,
-            result.Outcome,
-            result.Route.Error,
-            result.Route.Result);
     }
 
     /// <summary>Результат приёма в объёме контракта → ответ хоста.</summary>

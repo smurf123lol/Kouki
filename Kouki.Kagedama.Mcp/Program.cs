@@ -80,7 +80,7 @@ configuration.GetSection($"{section}:TagModeBySource").Bind(tagModeBySource);
 
 // Хранилище, команды и контекст собираются общим слоем: MCP и API в одном процессе
 // работают одинаково, различается только транспорт и источник.
-// Команды живут в двух сборках: задач (модуль) и остального домена.
+// Команды живут в четырёх модулях: задачи, напоминания, вопросы и журнал.
 KoukiHostSettings hostSettings = new()
 {
     DatabasePath = databasePath,
@@ -98,7 +98,14 @@ KoukiHostSettings hostSettings = new()
     TagModeBySource = tagModeBySource,
 };
 services.AddKoukiCore(hostSettings);
-services.AddTasks(hostSettings.ToTaskModuleOptions());
+services.AddTasks(new TaskModuleOptions
+{
+    ConfidenceThreshold = hostSettings.ConfidenceThreshold,
+    DefaultSource = hostSettings.DefaultSource,
+    TagMode = hostSettings.TagMode,
+    TagModeBySource = hostSettings.TagModeBySource,
+    IntentLlm = hostSettings.IntentLlm,
+});
 services.AddReminders();
 services.AddQuestions();
 services.AddJournal();

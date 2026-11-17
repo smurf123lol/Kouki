@@ -1,3 +1,5 @@
+using Kouki.Kagedama.Contracts;
+
 namespace Kouki.Tasks;
 
 /// <summary>
@@ -13,7 +15,7 @@ public sealed class IntakeOptions
     /// <summary>
     /// Значение по умолчанию для <see cref="ConfidenceThreshold"/>.
     /// </summary>
-    public const double DefaultConfidenceThreshold = 0.75d;
+    public const double DefaultConfidenceThreshold = IntakeDefaults.ConfidenceThreshold;
 
     /// <summary>
     /// Минимальная уверенность распознавания, при которой фраза уходит в диспатчер.

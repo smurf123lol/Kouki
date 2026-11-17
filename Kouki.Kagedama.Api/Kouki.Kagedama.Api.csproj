@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Kouki.Mugura\Kouki.Mugura.csproj" />
+    <ProjectReference Include="..\Kouki.Dashboard\Kouki.Dashboard.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Data\Kouki.Kagedama.Data.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama\Kouki.Kagedama.csproj" />
     <ProjectReference Include="..\Kouki.Tasks\Kouki.Tasks.csproj" />
@@ -28,8 +29,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Дашборд — обычная статика: копируем в выходной каталог, чтобы работал и запуск из bin. -->
-    <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
     <!-- Установщик и юнит едут вместе с артефактом: на сервере не нужен второй архив. -->
     <None Include="..\deploy\**\*" Link="deploy\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

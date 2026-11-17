@@ -21,12 +21,16 @@
 
 
   <ItemGroup>
+    <!-- Конструктор консольных контекстов — внутренняя деталь композиции для тестов. -->
+    <InternalsVisibleTo Include="Kouki.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Adapters.Console\Kouki.Adapters.Console.csproj" />
     <ProjectReference Include="..\Kouki.Mugura\Kouki.Mugura.csproj" />
     <ProjectReference Include="..\Kouki.Yasabi\Kouki.Yasabi.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Data\Kouki.Kagedama.Data.csproj" />
     <ProjectReference Include="..\Kouki.Kotae\Kouki.Kotae.csproj" />
-    <ProjectReference Include="..\Kouki.Tasks\Kouki.Tasks.csproj" />
     <ProjectReference Include="..\Shimi\Shimi.csproj" />
   </ItemGroup>
 

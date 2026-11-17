@@ -1,3 +1,4 @@
+using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
 using Kouki.Tasks;
 

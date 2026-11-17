@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.FileProviders;
 
-using Kouki.Kagedama.Api;
+using Kouki.Dashboard;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -21,7 +21,7 @@ namespace Kouki.Tests;
 /// </summary>
 public sealed class DashboardAssetsTests
 {
-    private static readonly string WebRoot = Path.Combine(TestPaths.RepoRoot(), "Kouki.Kagedama.Api", "wwwroot");
+    private static readonly string WebRoot = Path.Combine(TestPaths.RepoRoot(), "Kouki.Dashboard", "wwwroot");
 
     [Fact]
     public void Dashboard_files_are_present_and_not_empty()

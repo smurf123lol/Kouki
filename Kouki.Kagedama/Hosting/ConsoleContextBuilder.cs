@@ -25,7 +25,7 @@ namespace Kouki.Kagedama.Hosting;
 /// вызова <see cref="Build"/>.
 /// </para>
 /// </remarks>
-public class ConsoleContextBuilder
+internal class ConsoleContextBuilder
 {
     private readonly IServiceCollection _services;
     private readonly List<Action<IServiceCollection>> _configurators = new();

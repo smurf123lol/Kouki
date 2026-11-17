@@ -1,7 +1,6 @@
 using System.Reflection;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
-using Kouki.Tasks;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
@@ -25,7 +24,7 @@ public sealed record KoukiHostSettings
     public required string DatabasePath { get; init; }
 
     /// <summary>Порог уверенности распознавания; ниже него фраза уходит на разбор.</summary>
-    public double ConfidenceThreshold { get; init; } = IntakeOptions.DefaultConfidenceThreshold;
+    public double ConfidenceThreshold { get; init; } = IntakeDefaults.ConfidenceThreshold;
 
     /// <summary>Источник фраз, если запрос его не указал, см. <see cref="TaskSources"/>.</summary>
     public string DefaultSource { get; init; } = TaskSources.Api;
@@ -71,19 +70,6 @@ public sealed record KoukiHostSettings
     public IReadOnlyDictionary<string, string> TagModeBySource { get; init; } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Настройки модуля задач, собранные из общих настроек хоста:
-    /// хосту не нужно повторять их при вызове <c>AddTasks</c>.
-    /// </summary>
-    /// <returns>Настройки модуля задач.</returns>
-    public TaskModuleOptions ToTaskModuleOptions() => new()
-    {
-        ConfidenceThreshold = ConfidenceThreshold,
-        DefaultSource = DefaultSource,
-        TagMode = TagMode,
-        TagModeBySource = TagModeBySource,
-        IntentLlm = IntentLlm,
-    };
 }
 
 /// <summary>

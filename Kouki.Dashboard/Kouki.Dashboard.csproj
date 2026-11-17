@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Kouki.Dashboard</AssemblyName>
+    <RootNamespace>Kouki.Dashboard</RootNamespace>
+    <Description>Модуль дашборда Kouki: статика веб-панели и её раздача.</Description>
+    <PackageTags>kouki;dashboard;module</PackageTags>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Раздача статики — механизм ASP.NET Core, а не бизнес-логика модуля. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Дашборд — обычная статика: копируем в выходной каталог, чтобы работал и запуск из bin,
+         и тесты, которые поднимают настоящий Kestrel. Для хоста, который ссылается на модуль,
+         Content копируется транзитивно (сюда же попадает path wwwroot/...). -->
+    <Content Include="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
