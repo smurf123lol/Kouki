@@ -17,6 +17,7 @@
     "content": [
       { "files": ["api/**/*.yml", "api/**/toc.yml"] },
       { "files": ["docs/**/*.md", "docs/**/toc.yml"] },
+      { "files": ["docs/**/*.md"], "src": "../" },
       { "files": ["examples/kagedama/**/*.md", "examples/kagedama/**/toc.yml", "examples/kagedama/api/**/*.yml"] },
       { "files": ["*.md", "toc.yml"] }
     ],
