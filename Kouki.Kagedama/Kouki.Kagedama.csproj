@@ -8,8 +8,8 @@
     <AssemblyName>Kouki.Kagedama</AssemblyName>
 
     <PackageId>Kouki.Kagedama</PackageId>
-    <Description>Прикладной слой Kouki: приём задач и команды работы с ними (Кагэдама — сосуд для ядра).</Description>
-    <PackageTags>kouki;tasks;intake</PackageTags>
+    <Description>Композиция хостов Kouki: KoukiHosting, KoukiPaths, транспорт (ApiMapping/Responses), ConsoleContextBuilder. Предметки и команд не содержит.</Description>
+    <PackageTags>kouki;composition;hosting</PackageTags>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>

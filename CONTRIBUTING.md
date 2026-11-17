@@ -1,4 +1,4 @@
-﻿# Как контрибьютить в Kouki
+# Как контрибьютить в Kouki
 
 Коротко: .NET 10, одна SQLite-база, три хоста. Правила контрактов — в [AGENTS.md](AGENTS.md)
 (их читают и люди, и агенты); здесь — практика: как собрать, проверить и что считается готовым.
@@ -67,12 +67,16 @@ dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll
 ## Как добавить команду
 
 Команда живёт в проекте-потребителе, а не в `Kouki.Mugura`: ядро — это библиотека, которую
-можно взять в приложение, где нет ни задач, ни SQLite. В этом репозитории потребитель —
-`Kouki.Kagedama`; в отдельном продукте это будет ваш собственный проект со ссылкой на
-`Kouki.Mugura` (и, если нужен разбор фразы, на `Kouki.Yasabi`). Менять ради новой команды
-`Kouki.Mugura` не нужно.
+можно взять в приложение, где нет ни задач, ни SQLite. В этом репозитории потребители —
+модули предметки (`Kouki.Tasks`, `Kouki.Reminders`, `Kouki.Questions`, `Kouki.Journal`);
+`Kouki.Kagedama` — только композиция хостов, своих команд у неё нет. В отдельном продукте
+это будет ваш собственный проект со ссылкой на `Kouki.Mugura` (и, если нужен разбор фразы,
+на `Kouki.Yasabi`). Менять ради новой команды `Kouki.Mugura` не нужно.
 
-1. Команда (DTO) + обработчик рядом, в `Kouki.Kagedama\Commands\`:
+1. Команда (DTO) + обработчик рядом, в модуле предметки — `Kouki.Tasks/Commands/`,
+   `Kouki.Reminders/Commands/`, `Kouki.Questions/Commands/` или `Kouki.Journal/Commands/`.
+   Новая предметная область — новый модуль (сборка + `Add<Module>()` в общий DI) либо
+   отдельный проект-потребитель:
 
 ```csharp
 public sealed record CountTasksCommand(string? Status = null) : ICommand;
@@ -85,11 +89,15 @@ public sealed class CountTasksHandler(ITaskStore store) : ICommandHandler<CountT
 }
 ```
 
-2. Валидация — атрибутами на свойствах DTO (`[Required]`, `[Range]`), не в обработчике.
-3. Тест рядом с потребителем (здесь — `Kouki.Tests`): хотя бы «команда видна в реестре и
+2. Регистрация — в `Add<Module>()` этого модуля: `services.AddMugura(typeof(Handler).Assembly)`.
+   Хосты (Api/Mcp) дополнительно перечисляют сборки модулей в
+   `KoukiHostSettings.CommandAssemblies`; пустой список роняет запуск (`AddKoukiCore`),
+   иначе команды молча исчезнут из реестра (см. `AGENTS.md`, «Где что менять»).
+3. Валидация — атрибутами на свойствах DTO (`[Required]`, `[Range]`), не в обработчике.
+4. Тест рядом с потребителем (здесь — `Kouki.Tests`): хотя бы «команда видна в реестре и
    возвращает ожидаемый JSON».
-4. Если команда меняет состояние — `RequiresConfirmation = true` и реализация `ICommandConfirmation` в хосте.
-5. Если она должна быть доступна агенту — дескриптор в `Kouki.Kagedama.Mcp\KoukiMcpTools.cs`.
+5. Если команда меняет состояние — `RequiresConfirmation = true` и реализация `ICommandConfirmation` в хосте.
+6. Если она должна быть доступна агенту — дескриптор в `Kouki.Kagedama.Mcp\KoukiMcpTools.cs`.
 
 ## Definition of done
 

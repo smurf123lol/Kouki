@@ -206,8 +206,10 @@ var clock2 = context.GetRequiredService<IClock>("в логе");  // падает
 одной строкой — `services.AddKagedamaData(path)` — и регистрирует задачи, оба журнала и состояние.
 ## Дашборд (M5)
 
-`Kouki.Kagedama.Api/wwwroot` — дашборд без сборки и без npm: три файла (`index.html`,
-`styles.css`, `app.js`) и SVG-иконка. Внешний вид намеренно не «админка»: тёплая
+`Kouki.Dashboard/wwwroot` — дашборд без сборки и без npm: `index.html`, `styles.css`,
+`app.js`, SVG-иконка и `telemetry/`; раздачу и заголовок `Cache-Control: no-cache` задаёт
+`Kouki.Dashboard/DashboardStaticFiles.cs` (`Provider`/`Use`), в выход хоста статика
+приезжает транзитивно из модуля. Внешний вид намеренно не «админка»: тёплая
 бумажно-чернильная палитра, вертикальный корешок с названием, плитки-таблички со
 счётчиками и журнальная вёрстка списка (волосяные линейки, статус в отступе).
 
