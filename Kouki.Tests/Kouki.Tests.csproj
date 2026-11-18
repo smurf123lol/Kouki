@@ -28,7 +28,6 @@
     <ProjectReference Include="..\Kouki.Reminders\Kouki.Reminders.csproj" />
     <ProjectReference Include="..\Kouki.Questions\Kouki.Questions.csproj" />
     <ProjectReference Include="..\Kouki.Journal\Kouki.Journal.csproj" />
-    <ProjectReference Include="..\Kouki.Obsidian\Kouki.Obsidian.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Bot\Kouki.Kagedama.Bot.csproj" />
     <ProjectReference Include="..\Kouki.Kotae\Kouki.Kotae.csproj" />
     <ProjectReference Include="..\Kouki.Mugura\Kouki.Mugura.csproj" />
