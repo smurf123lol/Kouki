@@ -10,11 +10,6 @@ using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
 using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
-using Kouki.Tasks;
-using Kouki.Tasks.DependencyInjection;
-using Kouki.Reminders.DependencyInjection;
-using Kouki.Questions.DependencyInjection;
-using Kouki.Journal.DependencyInjection;
 using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Yasabi;
 using Microsoft.Extensions.Configuration;
@@ -53,7 +48,7 @@ double threshold = double.TryParse(
     ? parsedThreshold
     : double.TryParse(configuration[$"{section}:ConfidenceThreshold"], out double configuredThreshold)
         ? configuredThreshold
-        : IntakeOptions.DefaultConfidenceThreshold;
+        : 0.75d;
 
 var services = new ServiceCollection();
 
@@ -95,16 +90,7 @@ ModulesReport modulesReport = pluginLoader.Load();
 
 // Distinct обязателен: сканирование одной и той же сборки дважды даёт
 // «Duplicate command name» в реестре.
-Assembly[] commandAssemblies =
-[
-    .. new[]
-    {
-        typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
-        typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
-        typeof(Kouki.Questions.Commands.AskHandler).Assembly,
-        typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
-    }.Concat(modulesReport.CommandAssemblies).Distinct(),
-];
+Assembly[] commandAssemblies = modulesReport.CommandAssemblies.Distinct().ToArray();
 
 // Хранилище, команды и контекст собираются общим слоем: MCP и API в одном процессе
 // работают одинаково, различается только транспорт и источник.
@@ -121,18 +107,9 @@ KoukiHostSettings hostSettings = new()
     TagMode = tagMode,
     TagModeBySource = tagModeBySource,
 };
+services.AddSingleton<Kouki.Kagedama.Contracts.Modules.IModuleHostSettings>(
+    new Kouki.Kagedama.Mcp.McpModuleHostSettings(hostSettings, threshold));
 services.AddKoukiCore(hostSettings);
-services.AddTasks(new TaskModuleOptions
-{
-    ConfidenceThreshold = hostSettings.ConfidenceThreshold,
-    DefaultSource = hostSettings.DefaultSource,
-    TagMode = hostSettings.TagMode,
-    TagModeBySource = hostSettings.TagModeBySource,
-    IntentLlm = hostSettings.IntentLlm,
-});
-services.AddReminders();
-services.AddQuestions();
-services.AddJournal();
 
 // Сервисы модулей — после ядра и модулей Kouki (host wins), отчёт для tools/list.
 pluginLoader.ApplyServices(services);

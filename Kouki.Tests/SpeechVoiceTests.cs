@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Kouki.Kagedama.Api.Api;
+using Kouki.Kagedama.Contracts.Api;
 using Kouki.Un;
 using Xunit;
 

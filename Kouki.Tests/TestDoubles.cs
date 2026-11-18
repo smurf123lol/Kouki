@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
 
-using Kouki.Tasks.Commands;
 namespace Kouki.Tests;
 
 /// <summary>Команда-эхо: проверяет, что аргументы реально доходят до хендлера.</summary>
@@ -113,14 +112,14 @@ public sealed class DangerHandler : ICommandHandler<DangerCommand>
     }
 }
 
-/// <summary>Команда с именем в стиле интента — проверяет маршрутизацию из «Ясаби».</summary>
-public sealed record AddTaskCommand(string? Text) : ICommand;
+/// <summary>Команда с именем интента — проверяет маршрутизацию «Ясаби» в ядре без модулей.</summary>
+public sealed record IntentAddTaskCommand(string? Text) : ICommand;
 
-[Command("add_task", Description = "Добавляет задачу", Category = CommandCategory.Admin)]
-public sealed class AddTaskHandler : ICommandHandler<AddTaskCommand>
+[Command("add_task", Description = "Добавляет задачу (тестовая)", Category = CommandCategory.Admin)]
+public sealed class IntentAddTaskHandler : ICommandHandler<IntentAddTaskCommand>
 {
     public Task<JsonNode> HandleAsync(
-        AddTaskCommand command,
+        IntentAddTaskCommand command,
         IExecutionContext? context = null,
         CancellationToken cancellationToken = default)
     {
@@ -128,7 +127,7 @@ public sealed class AddTaskHandler : ICommandHandler<AddTaskCommand>
         {
             ["created"] = true,
             ["text"] = command.Text,
-            ["context"] = context?.Name
+            ["context"] = context?.Name,
         };
 
         return Task.FromResult<JsonNode>(result);

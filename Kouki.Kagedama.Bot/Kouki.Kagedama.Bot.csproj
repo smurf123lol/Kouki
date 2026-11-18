@@ -17,6 +17,7 @@
     <None Update="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <ProjectReference Include="..\Kouki.Kagedama.Transport\Kouki.Kagedama.Transport.csproj" />
   </ItemGroup>
 
 </Project>

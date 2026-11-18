@@ -4,27 +4,17 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
 
-using Kouki.Adapters.Console.DependencyInjection;
-using Kouki.Journal.Commands;
-using Kouki.Journal.DependencyInjection;
 using Kouki.Kagedama.Api;
 using Kouki.Kagedama.Api.Api;
 using Kouki.Kagedama.Api.Auth;
+using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Contracts.Modules;
 using Kouki.Kagedama.Hosting;
 using Kouki.Mugura.Dispatcher;
 using Kouki.Mugura.Registry;
 using Kouki.PluginHost;
-using Kouki.Questions;
-using Kouki.Questions.Commands;
-using Kouki.Questions.DependencyInjection;
-using Kouki.Reminders.Commands;
-using Kouki.Reminders.DependencyInjection;
 using Kouki.Shimi.ServiceAbstractions;
-using Kouki.Tasks.Commands;
-using Kouki.Tasks.DependencyInjection;
-using Kouki.Un;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -162,7 +152,9 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
         (WebApplication app, HttpClient client, _) = await StartHostAsync(root, includeApi: true, withToken: true);
         try
         {
-            string health = await client.GetStringAsync(new Uri("/api/health", UriKind.Relative));
+            using HttpResponseMessage healthResponse = await client.GetAsync(new Uri("/api/health", UriKind.Relative));
+            string health = await healthResponse.Content.ReadAsStringAsync();
+            Assert.True(healthResponse.IsSuccessStatusCode, $"health {(int)healthResponse.StatusCode}: {health}");
             Assert.Contains("fake-a", health);
             Assert.Contains("\"status\":\"loaded\"", health);
 
@@ -202,13 +194,7 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
         services.AddSingleton(options);
         services.AddSingleton<IOptions<KoukiServerOptions>>(Options.Create(options));
         loader.ApplyServices(services);
-        Assembly[] commandAssemblies = [.. new[]
-        {
-            typeof(AddTaskHandler).Assembly,
-            typeof(AddReminderHandler).Assembly,
-            typeof(AskHandler).Assembly,
-            typeof(ListActionsHandler).Assembly,
-        }.Concat(report.CommandAssemblies).Distinct()];
+        Assembly[] commandAssemblies = report.CommandAssemblies.Distinct().ToArray();
         KoukiHostSettings settings = new()
         {
             DatabasePath = options.DatabasePath,
@@ -216,17 +202,15 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
             ModulesPath = root,
         };
         services.AddKoukiCore(settings);
-        services.AddTasks(settings.ToTaskModuleOptions());
-        services.AddReminders();
-        services.AddQuestions();
-        services.AddJournal();
         services.AddConsoleAdapters();
+        services.AddSingleton<IModuleHostSettings>(new TestModuleHostSettings(options));
+
+
         services.AddSingleton(report);
         using ServiceProvider provider = services.BuildServiceProvider();
         KoukiHosting.InitializeKouki(provider, "mcp-tools-test");
 
         Kouki.Kagedama.Mcp.KoukiMcpTools tools = new(
-            provider.GetRequiredService<Kouki.Tasks.TaskIntakeService>(),
             provider.GetRequiredService<IRouter>(),
             provider.GetRequiredService<Kouki.Shimi.Context.IContextRegistry>(),
             provider.GetRequiredService<ModulesReport>(),
@@ -245,7 +229,7 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
         string[] lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
         string listResponse = lines[^1];
         Assert.Contains("fixture_mcp", listResponse);
-        Assert.Contains("kouki_add_task", listResponse);
+        Assert.Contains("kouki_context", listResponse);
     }
 
     private async Task<(WebApplication App, HttpClient Client, ModulesReport Report)> StartHostAsync(
@@ -275,13 +259,7 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
 
         PluginLoader loader = new(new PluginLoaderOptions { ModulesPath = modulesRoot });
         ModulesReport report = loader.Load();
-        Assembly[] commandAssemblies = [.. new[]
-        {
-            typeof(AddTaskHandler).Assembly,
-            typeof(AddReminderHandler).Assembly,
-            typeof(AskHandler).Assembly,
-            typeof(ListActionsHandler).Assembly,
-        }.Concat(report.CommandAssemblies).Distinct()];
+        Assembly[] commandAssemblies = report.CommandAssemblies.Distinct().ToArray();
         KoukiHostSettings settings = new()
         {
             DatabasePath = options.DatabasePath,
@@ -289,11 +267,9 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
             ModulesPath = modulesRoot,
         };
         builder.Services.AddKoukiCore(settings);
-        builder.Services.AddTasks(settings.ToTaskModuleOptions());
-        builder.Services.AddReminders();
-        builder.Services.AddQuestions();
-        builder.Services.AddJournal();
         builder.Services.AddConsoleAdapters();
+        builder.Services.AddSingleton<IModuleHostSettings>(new TestModuleHostSettings(options));
+
         loader.ApplyServices(builder.Services);
         builder.Services.AddSingleton(loader);
         builder.Services.AddSingleton(report);
@@ -302,15 +278,11 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
         {
             // Метаданные маршрутов резолвятся целиком при первом запросе: все типы
             // параметров /api должны быть в контейнере, даже если тест их не зовёт.
-            builder.Services.AddUn();
             builder.Services.AddSingleton(
                 System.Threading.Channels.Channel.CreateUnbounded<string>(
                     new System.Threading.Channels.UnboundedChannelOptions { SingleReader = true }));
             builder.Services.AddSingleton<ISpeechTranscriber, StubSpeechTranscriber>();
-            builder.Services.AddSingleton<VoiceIntakeService>(provider => new VoiceIntakeService(
-                provider.GetRequiredService<ISpeechTranscriber>(),
-                provider.GetRequiredService<ITaskIntake>(),
-                provider.GetRequiredService<ILogger<VoiceIntakeService>>()));
+            builder.Services.AddSingleton<ISpeechSynthesizer, StubSpeechSynthesizer>();
         }
 
         WebApplication app = builder.Build();
@@ -360,6 +332,52 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
         return module.Module!.CommandAssemblies.Single()
             .GetType("Kouki.Tests.PluginHost.Fixtures.ModuleA.ConfiguredService")
             ?? throw new InvalidOperationException("В сборке модуля нет типа ConfiguredService.");
+    }
+
+    private sealed class TestModuleHostSettings(KoukiServerOptions options) : IModuleHostSettings
+    {
+        public string HostKind => "test";
+
+        public string DefaultSource => TaskSources.Station;
+
+        public double ConfidenceThreshold => 0.75d;
+
+        public int MaxTextLength => options.MaxTextLength;
+
+        public string TagMode => options.TagMode;
+
+        public IReadOnlyDictionary<string, string> TagModeBySource { get; } = new Dictionary<string, string>();
+
+        public bool RequestLogEnabled => false;
+
+        public int RequestLogMaxRows => 0;
+
+        public string? AudioDirectory => options.AudioDirectory;
+
+        public bool StoreAudio => false;
+
+        public long AudioMaxBytes => 0;
+
+        public int AudioRetentionDays => 0;
+
+        public int AudioLabeledRetentionDays => 0;
+
+        public long MaxVoiceBytes => 5 * 1024 * 1024;
+
+        public int MaxVoiceSeconds => 30;
+    }
+
+    private sealed class StubSpeechSynthesizer : ISpeechSynthesizer
+    {
+        public bool IsConfigured => false;
+
+        public string? UnavailableReason => "test";
+
+        public Task<SpeechSynthesisResult> SynthesizeAsync(
+            string text,
+            string? voice,
+            CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("Синтез в тесте не подключён.");
     }
 
     private sealed class StubSpeechTranscriber : ISpeechTranscriber

@@ -150,13 +150,7 @@ public static class KoukiHosting
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.DatabasePath);
         ValidateTagModes(settings);
 
-        if (settings.CommandAssemblies.Count == 0)
-        {
-            throw new InvalidOperationException(
-                "KoukiHostSettings.CommandAssemblies пуст: хост обязан явно перечислить сборки модулей с командами. " +
-                "В текущей композиции — сборки модулей задач, напоминаний, вопросов и журнала.");
-        }
-
+        // Пустой список допустим: ядро стартует без модулей, команды приносит загрузчик.
         Assembly[] assemblies = settings.CommandAssemblies.ToArray();
 
         services.AddSingleton(settings);
