@@ -69,6 +69,13 @@ public static class HookEnvelopes
             throw Invalid($"{descriptor.Name}: в конверте mode {envelope.Mode} не совпадает с дескриптором {descriptor.Mode}.");
         }
 
+        // Snapshot обязан нести seq (T144 П2, N1): ETag строится по голове, и «снимок
+        // без seq» дал бы 304 со старым телом, хотя данные провайдер уже обновил.
+        if (descriptor.Mode == HookMode.Snapshot && envelope.Seq is null)
+        {
+            throw Invalid($"{descriptor.Name}: snapshot-конверт обязан содержать seq.");
+        }
+
         if (envelope.TtlMs != descriptor.TtlMs)
         {
             throw Invalid($"{descriptor.Name}: в конверте ttlMs {envelope.TtlMs} не совпадает с дескриптором {descriptor.TtlMs}.");
@@ -123,6 +130,14 @@ public static class HookEnvelopes
         RequireInt(descriptor, envelope, "ttlMs", descriptor.TtlMs);
         RequireString(descriptor, envelope, "mode", descriptor.Mode.ToString().ToLowerInvariant());
         RequireString(descriptor, envelope, "generatedAt", null);
+
+        // N1 (T144 П2): снимок без seq дал бы 304 со старым телом — seq обязателен.
+        if (descriptor.Mode == HookMode.Snapshot
+            && (envelope["seq"] is not JsonValue seqValue
+                || seqValue.GetValueKind() != System.Text.Json.JsonValueKind.Number))
+        {
+            throw Invalid($"{descriptor.Name}: snapshot-конверт обязан содержать целое seq.");
+        }
 
         if (envelope["generatedAt"] is not JsonValue generatedAt ||
             !generatedAt.TryGetValue(out string? generatedAtText) ||
@@ -255,6 +270,9 @@ public sealed class HookRegistry : IHookRegistry
     private readonly Dictionary<string, IHookProvider> _providers;
     private readonly TimeProvider _time;
     private readonly ILogger<HookRegistry>? _logger;
+    /// <summary>Предел числа записей TTL-кэша: ключ включает пользовательский ввод.</summary>
+    private const int MaxCacheEntries = 512;
+
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = new(StringComparer.Ordinal);
 
     /// <summary>Создаёт реестр хуков.</summary>
@@ -336,9 +354,9 @@ public sealed class HookRegistry : IHookRegistry
         {
             // Снимок и лента кэшируются одинаково: ответ определяется параметрами запроса,
             // а свежесть ограничена ttlMs дескриптора.
-            _cache[cacheKey] = new CacheEntry(
+            Remember(cacheKey, new CacheEntry(
                 envelope,
-                _time.GetUtcNow().AddMilliseconds(descriptor.TtlMs));
+                _time.GetUtcNow().AddMilliseconds(descriptor.TtlMs)));
         }
 
         _logger?.LogDebug("Хук {Hook} прочитан для {Caller}: seq={Seq}, cursor={Cursor}.",
@@ -346,9 +364,58 @@ public sealed class HookRegistry : IHookRegistry
         return envelope;
     }
 
-    /// <summary>Проверяет, что читатель указан в дескрипторе: host читает всё.</summary>
-    private static void EnsureReaderAllowed(HookDescriptor descriptor, string caller)
+    /// <summary>Кладёт ответ в кэш, не давая ему расти без предела (T144 П2, N3).</summary>
+    /// <remarks>
+    /// Ключ включает произвольные <c>since</c>/<c>cursor</c> из запроса, поэтому без
+    /// ограничения кэш — это утечка памяти от внешнего ввода. При переполнении сначала
+    /// выбрасываются истёкшие записи, затем самые близкие к истечению.
+    /// </remarks>
+    private void Remember(string cacheKey, CacheEntry entry)
     {
+        if (_cache.Count >= MaxCacheEntries)
+        {
+            PruneCache();
+        }
+
+        _cache[cacheKey] = entry;
+    }
+
+    private void PruneCache()
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+
+        foreach (KeyValuePair<string, CacheEntry> item in _cache)
+        {
+            if (item.Value.ExpiresAt <= now)
+            {
+                _cache.TryRemove(item.Key, out _);
+            }
+        }
+
+        while (_cache.Count >= MaxCacheEntries)
+        {
+            KeyValuePair<string, CacheEntry> oldest = default;
+            bool found = false;
+            foreach (KeyValuePair<string, CacheEntry> item in _cache)
+            {
+                if (!found || item.Value.ExpiresAt < oldest.Value.ExpiresAt)
+                {
+                    oldest = item;
+                    found = true;
+                }
+            }
+
+            if (!found)
+            {
+                break;
+            }
+
+            _cache.TryRemove(oldest.Key, out _);
+        }
+    }
+
+    /// <summary>Проверяет, что читатель указан в дескрипторе: host читает всё.</summary>
+    private static void EnsureReaderAllowed(HookDescriptor descriptor, string caller)    {
         if (string.Equals(caller, HookCallers.Host, StringComparison.Ordinal))
         {
             return;
@@ -442,11 +509,17 @@ public static class HookServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(report);
 
-        services.TryAddSingleton<IHookRegistry>(provider => new HookRegistry(
+        // N5 (T144 П2): общий IHookRegistry модулям не отдаётся — иначе модуль мог бы
+        // подставить caller=host и обойти readers. Хост получает его keyed, модули —
+        // только HookReader со своим id (регистрируется в ApplyServices).
+        services.TryAddSingleton(provider => new HookRegistry(
             report,
             provider.GetServices<IHookProvider>(),
             timeProvider ?? provider.GetService<TimeProvider>(),
             provider.GetService<ILogger<HookRegistry>>()));
+        services.TryAddKeyedSingleton<IHookRegistry>(
+            HookCallers.Host,
+            (provider, _) => provider.GetRequiredService<HookRegistry>());
 
         return services;
     }

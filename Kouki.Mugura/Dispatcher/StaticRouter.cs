@@ -52,6 +52,11 @@ public class StaticRouter : IRouter
 
     private readonly ICommandConfirmation? _confirmation;
 
+    // Гейт межмодульных вызовов и владелец команд: хост регистрирует их в DI.
+    // Оба необязательны: без них роутер ведёт себя как раньше — всё разрешено, владелец «host».
+    private readonly ICommandCallGuard? _callGuard;
+    private readonly ICommandCallOwnerResolver? _ownerResolver;
+
     public StaticRouter(
         CommandRegistry registry,
         ICommandFactory factory,
@@ -64,6 +69,8 @@ public class StaticRouter : IRouter
         _services = services;
         _dispatcher = dispatcher;
         _confirmation = confirmation;
+        _callGuard = services.GetService<ICommandCallGuard>();
+        _ownerResolver = services.GetService<ICommandCallOwnerResolver>();
     }
 
     /// <inheritdoc />
@@ -98,6 +105,18 @@ public class StaticRouter : IRouter
         if (entry is null)
             return Error($"Unknown command: {commandName}");
 
+        // Гейт межмодульных вызовов: проверяем до фабрики, валидации и диспатча — запрещённая
+        // команда не должна даже разбирать аргументы. Владелец нужен и ниже: пока исполняется
+        // хендлер, вложенные вызовы роутера считаются вызовами владельца.
+        string callerModuleId = CommandCallScope.CurrentCaller;
+        string ownerModuleId = _ownerResolver?.OwnerOf(entry.HandlerType) ?? CommandCallScope.DefaultCaller;
+
+        if (_callGuard is not null
+            && !_callGuard.IsAllowed(entry, callerModuleId, ownerModuleId, out string? forbiddenReason))
+        {
+            return Forbidden(entry, callerModuleId, forbiddenReason);
+        }
+
         if (!_factory.TryCreate(entry, argument, out var command, out var factoryError) || command is null)
             return Error(factoryError ?? "Factory failed");
 
@@ -129,7 +148,14 @@ public class StaticRouter : IRouter
         }
 
         var dispatch = _dispatcherDelegates.GetOrAdd(entry.CommandType, CreateDispatcherDelegate);
-        return await dispatch(_dispatcher, command, executionContext, cancellationToken);
+
+        // Пока исполняется хендлер владельца, вложенные вызовы IRouter из него идут
+        // от имени этого владельца, а не от хоста: иначе модуль обходил бы политику,
+        // вызывая чужие Internal-команды через свой же роутер.
+        using (CommandCallScope.Push(ownerModuleId))
+        {
+            return await dispatch(_dispatcher, command, executionContext, cancellationToken);
+        }
     }
 
     private async Task<bool> ConfirmAsync(
@@ -196,6 +222,22 @@ public class StaticRouter : IRouter
 
     private static JsonNode Error(string message, string type)
         => new JsonObject { ["error"] = message, ["type"] = type };
+
+    /// <summary>
+    /// Ответ на вызов команды, который запрещён политикой доступа (T144).
+    /// </summary>
+    /// <remarks>
+    /// Отдельный <c>code</c>, чтобы вызывающая сторона могла отличить отказ политики
+    /// от ошибки исполнения: команда не найдена/не разрешена — это не сбой хендлера.
+    /// </remarks>
+    private static JsonNode Forbidden(CommandEntry entry, string callerModuleId, string? reason)
+        => new JsonObject
+        {
+            ["error"] = reason ?? $"Команда '{entry.Name}' недоступна вызывающему '{callerModuleId}'.",
+            ["type"] = "CommandForbidden",
+            ["code"] = "command_forbidden",
+            ["command"] = entry.Name,
+        };
 
     /// <summary>
     /// Ответ на опасную команду, которую не подтвердили.

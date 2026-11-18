@@ -116,10 +116,17 @@ pluginLoader.ApplyServices(services);
 services.AddSingleton(pluginLoader);
 services.AddSingleton(modulesReport);
 services.AddHookRegistry(modulesReport);
+services.AddCommandGuards(modulesReport);
 
 services.AddConsoleAdapters();
 services.AddUn();
-services.AddSingleton<KoukiMcpTools>();
+services.AddSingleton(provider => new KoukiMcpTools(
+    provider.GetRequiredService<Kouki.Mugura.Dispatcher.IRouter>(),
+    provider.GetRequiredService<Kouki.Shimi.Context.IContextRegistry>(),
+    provider.GetService<ModulesReport>(),
+    provider.GetService<Kouki.Mugura.Registry.CommandRegistry>(),
+    provider.GetRequiredKeyedService<Kouki.Kagedama.Contracts.Modules.IHookRegistry>(
+        Kouki.Kagedama.Contracts.Modules.HookCallers.Host)));
 services.AddSingleton<McpSession>();
 
 using ServiceProvider provider = services.BuildServiceProvider();

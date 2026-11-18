@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Kouki.Tests.PluginHost.Fixtures.DuplicateCommandModule</AssemblyName>
+    <RootNamespace>Kouki.Tests.PluginHost.Fixtures.DuplicateCommandModule</RootNamespace>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Kouki.Kagedama.Contracts\Kouki.Kagedama.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\Kouki.Mugura\Kouki.Mugura.csproj" />
+    <ProjectReference Include="..\..\..\..\Shimi\Shimi.csproj" />
+  </ItemGroup>
+
+</Project>
