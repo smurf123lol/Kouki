@@ -509,6 +509,7 @@ public static class HookServiceCollectionExtensions
     /// <param name="services">Коллекция сервисов хоста.</param>
     /// <param name="report">Отчёт загрузки модулей.</param>
     /// <param name="timeProvider">Часы для TTL-кэша; по умолчанию из DI или системные.</param>
+    /// <param name="hostHooks">Дескрипторы хуков самого хоста; доставляются в <see cref="IHookRegistry.Descriptors"/> вместе с модульными.</param>
     /// <returns>Та же коллекция для цепочки вызовов.</returns>
     public static IServiceCollection AddHookRegistry(
         this IServiceCollection services,
