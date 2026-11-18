@@ -77,12 +77,15 @@ Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты (composition root:
   до регистрации ядра, `ApplyServices()` после; `WebModuleEndpoints.MapAll` для веб-эндпоинтов,
   падение модуля не роняет хост — он уходит в `failed` и виден в `health.modules`).
 - Раскладка `<id>/<version>/` + `module.json`; `Kouki:ModulesPath` (default `/opt/kouki/modules`),
-  `Kouki:EnabledModules` (пин `id@1.2.3`), несколько версий — грузится старшая по SemVer.
+  `Kouki:EnabledModules` (пин `id@1.2.3`), несколько версий — грузится версия с максимальным
+  `Version` (`System.Version`, без prerelease-суффиксов).
   `entryAssembly` в манифесте не обязан совпадать с `id`, `.deps.json` — по `entryAssembly`.
-- Поверхности команд — обязательный атрибут: `[CommandSurface(CommandSurfaces.Mcp | CommandSurfaces.Public)]`;
+- Поверхности команд — атрибут `[CommandSurface(CommandSurfaces.Mcp | CommandSurfaces.Public)]`;
   без него команда `Internal` (только внутри модуля). `Api` — generic `POST /api/command`,
-  `Mcp` — `tools/list` через `McpTools` модуля, `Public` — вызов из других модулей через реестр;
-  `module.json.surfaces` может только сужать. `Dangerous`/`Admin` наружу — с `RequiresConfirmation`.
+  `Mcp` — `tools/list` через `McpTools` модуля; `Public` — заявка на межмодульные вызовы через
+  общий реестр (`ICommandAccessPolicy` в `Contracts`, в хостах пока не подключён — задел);
+  `module.json.surfaces` может только сужать. Подтверждение — только явное
+  `[Command(..., RequiresConfirmation = true)]`, автоматического «Dangerous/Admin ⇒ подтверждение» нет.
 - DI — общий контейнер: `ConfigureServices` идемпотентен, ядро не перекрывается (host wins).
 - Инструкция целиком — `../kouki-knowledge/docs/modules/how-to-create.md`.
 
