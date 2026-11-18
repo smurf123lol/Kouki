@@ -21,6 +21,12 @@ public sealed class CommandGuardTests : PluginHostTestBase
     private const string DuplicateFileName =
         "Kouki.Tests.PluginHost.Fixtures.DuplicateCommandModule.dll";
 
+    private const string DuplicateInModuleEntryType =
+        "Kouki.Tests.PluginHost.Fixtures.DuplicateCommandInModule.DuplicateInModuleModule";
+
+    private const string DuplicateInModuleFileName =
+        "Kouki.Tests.PluginHost.Fixtures.DuplicateCommandInModule.dll";
+
     [Fact]
     public async Task Host_calls_internal_command_of_module()
     {
@@ -109,6 +115,44 @@ public sealed class CommandGuardTests : PluginHostTestBase
 
         // Отчёт той же загрузки: команда дубля в хост не пришла.
         Assert.DoesNotContain("duplicate", string.Join(",", report.CommandAssemblies.Select(assembly => assembly.GetName().Name)));
+        GC.KeepAlive(loader);
+    }
+
+    [Fact]
+    public void Duplicate_command_inside_one_module_fails_module_but_host_survives()
+    {
+        string root = CreateModulesRoot();
+        StageModule(root, "fake-a", "1.0.0", "ModuleA", ModuleAFileName, ModuleAEntryType);
+        StageModule(
+            root,
+            "duplicate-in-module",
+            "1.0.0",
+            "DuplicateCommandInModule",
+            DuplicateInModuleFileName,
+            DuplicateInModuleEntryType);
+
+        (PluginLoader loader, ModulesReport report) = LoadOnly(root);
+
+        Assert.True(report.HasFailures);
+
+        // Дубль внутри одного модуля — ошибка модуля, а не хоста: имя встречается дважды
+        // в его собственных сборках, значит модуль уходит в failed целиком.
+        ModuleInfo failed = Assert.Single(report.Modules.Where(module =>
+            module.Status == ModuleLoadStatus.Failed));
+        Assert.Equal("duplicate-in-module", failed.Id);
+        Assert.Equal("duplicate_command:dup_in_module", failed.Error);
+
+        // Соседний честный модуль продолжает работать.
+        ModuleInfo survived = Assert.Single(report.Modules.Where(module =>
+            module.Status == ModuleLoadStatus.Loaded));
+        Assert.Equal("fake-a", survived.Id);
+
+        // Реестр строится без InvalidOperationException: дубль отсечён до AddMugura.
+        ServiceCollection services = new();
+        services.AddShimiContext();
+        services.AddCommandGuards(report);
+        using ServiceProvider provider = BuildProvider(services, report);
+        Assert.DoesNotContain("dup_in_module", provider.GetRequiredService<CommandRegistry>().Names);
         GC.KeepAlive(loader);
     }
 

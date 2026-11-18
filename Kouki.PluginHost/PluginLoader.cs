@@ -231,13 +231,15 @@ public sealed class PluginLoader
     }
 
     /// <summary>
-    /// Ищет дубли имён команд между модулями: второй модуль с тем же именем — failed.
+    /// Ищет дубли имён команд: внутри одного модуля и между модулями — модуль failed.
     /// </summary>
     /// <remarks>
     /// <see cref="Mugura.Registry.CommandRegistry"/> бросает на дубле, и падал бы весь хост.
-    /// Поэтому конфликт разрешается здесь, до <c>AddMugura</c>: модуль, объявивший уже
-    /// занятое имя, уходит в <c>failed</c> с причиной <c>duplicate_command:&lt;name&gt;</c>,
-    /// остальные работают.
+    /// Поэтому конфликт разрешается здесь, до <c>AddMugura</c>: модуль, объявивший имя
+    /// дважды или уже занятое другим модулем, уходит в <c>failed</c> с причиной
+    /// <c>duplicate_command:&lt;name&gt;</c>, остальные работают. Дубли внутри модуля
+    /// проверяются по его собственным сборкам: имя, встреченное второй раз в том же
+    /// наборе, — тоже ошибка модуля, а не хоста.
     /// </remarks>
     private void DetectDuplicateCommands()
     {
@@ -254,8 +256,7 @@ public sealed class PluginLoader
                 }
             }
 
-            string? duplicate = names.FirstOrDefault(name =>
-                owners.TryGetValue(name, out string? owner) && !string.Equals(owner, loaded.Info.Id, StringComparison.Ordinal));
+            string? duplicate = FindDuplicateCommand(names, owners, loaded.Info.Id);
 
             if (duplicate is not null)
             {
@@ -268,6 +269,38 @@ public sealed class PluginLoader
                 owners[name] = loaded.Info.Id;
             }
         }
+    }
+
+    /// <summary>
+    /// Первое имя, которое модуль объявляет повторно или которое занято другим модулем.
+    /// </summary>
+    /// <param name="names">Имена команд модуля в порядке объявления.</param>
+    /// <param name="owners">Имя команды → модуль, уже занявший его.</param>
+    /// <param name="moduleId">Идентификатор проверяемого модуля.</param>
+    /// <returns>Дублирующееся имя или <c>null</c>, если конфликтов нет.</returns>
+    private static string? FindDuplicateCommand(
+        List<string> names,
+        Dictionary<string, string> owners,
+        string moduleId)
+    {
+        HashSet<string> localNames = new(StringComparer.Ordinal);
+
+        foreach (string name in names)
+        {
+            // Дубль внутри модуля: то же имя уже объявлено его предыдущей командой.
+            if (!localNames.Add(name))
+            {
+                return name;
+            }
+
+            if (owners.TryGetValue(name, out string? owner)
+                && !string.Equals(owner, moduleId, StringComparison.Ordinal))
+            {
+                return name;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Проверяет объявленные хуки у модулей, оставшихся загруженными.</summary>
