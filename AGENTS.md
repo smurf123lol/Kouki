@@ -28,7 +28,7 @@ Kouki.Kotae           — ответчик на вопросы (Gemini/OpenAI/di
 Kouki.Kagedama.Api / .Mcp / .Bot — хосты (composition root: `AddKoukiCore` + загрузка модулей)
 ```
 
-> Модули предметки (`tasks`, `reminders`, `questions`, `journal`, `dashboard`, `obsidian`) — **вне этого
+> Модули предметки (`tasks`, `reminders`, `questions`, `journal`, `dashboard`, `obsidian`, `telemetry`) — **вне этого
 > репозитория**: отдельные репозитории в `../modules/kouki-module-<id>`. В графе ядра их нет; связь
 > односторонняя — модуль ссылается на библиотеки ядра, ядро на модуль — никогда.
 
@@ -75,8 +75,8 @@ Kouki.Kagedama.Api / .Mcp / .Bot — хосты (composition root: `AddKoukiCore
 
 ## Плагин-модули (T139, T142)
 
-**Плагин-хост обязателен.** Ядро не содержит предметки: все шесть модулей (tasks, reminders,
-questions, journal, dashboard, obsidian) живут отдельными репозиториями в
+**Плагин-хост обязателен.** Ядро не содержит предметки: все семь модулей (tasks, reminders,
+questions, journal, dashboard, obsidian, telemetry) живут отдельными репозиториями в
 `../modules/kouki-module-<id>` и грузятся `Kouki.PluginHost` из stage-каталога или
 `/opt/kouki/modules`. В `Kouki.slnx` и `Kouki.Tests` модулей нет — ядро собирается и тестируется
 **без них** (`dotnet build Kouki.slnx`, `dotnet test Kouki.Tests`).
@@ -85,6 +85,17 @@ questions, journal, dashboard, obsidian) живут отдельными реп�
   `CommandAssemblies`, `ConfigureServices`); загрузчик — `Kouki.PluginHost` (`PluginLoader.Load()`
   до регистрации ядра, `ApplyServices()` после; `WebModuleEndpoints.MapAll` для веб-эндпоинтов,
   падение модуля не роняет хост — он уходит в `failed` и виден в `health.modules`).
+- **Жизненный цикл (T146): один механизм — `IModuleLifecycle`** (`Kouki.Kagedama.Contracts/Modules/`,
+  `StartAsync`/`StopAsync`). Хосты (Api/Mcp/Bot) вызывают `ModuleLifecycleHost.StartAllAsync` после
+  `builder.Build()` и до `WebModuleEndpoints.MapAll`, остановку — в обратном порядке
+  (`ApplicationStopping`); порядок старта — порядок загрузки модулей (`ModulesReport`), таймаут шага —
+  30 с (`Kouki:ModulesLifecycleTimeoutSeconds`). Ошибка/таймаут старта → модуль `failed`
+  (`lifecycle_start: <Type>: <Message>`), хост жив; эндпоинты/MCP-инструменты failed-модуля не
+  публикуются, его команды отвечают `command_forbidden`, хуки — `503 hook_unavailable`. Состояние
+  (`pending|starting|running|failed|stopping|stopped`) видно в `health.modules[].lifecycle` и
+  `modules.info[].lifecycle` (входит в `seq`). `IHostedService`/`BackgroundService` в модулях
+  **запрещены** — модуль уходит в `failed` (`hosted_service_forbidden`). Инструкция —
+  `../kouki-knowledge/docs/modules/how-to-create.md` §2.3.
 - Раскладка `<id>/<version>/` + `module.json`; `Kouki:ModulesPath` (default `/opt/kouki/modules`),
   `Kouki:EnabledModules` (пин `id@1.2.3`), несколько версий — грузится версия с максимальным
   `Version` (`System.Version`, без prerelease-суффиксов).
@@ -111,8 +122,9 @@ questions, journal, dashboard, obsidian) живут отдельными реп�
 - Правки модуля — в репозитории модуля, коммит там же; `Kouki.slnx`, `Kouki.Tests` и ядро
   не трогаются. Сквозные тесты ядро+модули — в `../kouki-integration-tests`.
 - DI — общий контейнер: `ConfigureServices` идемпотентен, ядро не перекрывается (host wins);
-  исключение — коллекции: `IHookProvider`, `IHostedService`, `ICommandHandler<>`,
-  `ICommandValidator<>` копятся из всех модулей (`PluginLoader.IsMultiRegistration`).
+  исключение — коллекции: `IHookProvider`, `ICommandHandler<>`, `ICommandValidator<>` копятся из
+  всех модулей (`PluginLoader.IsMultiRegistration`), а `IModuleLifecycle` переносится с ключом =
+  `id` модуля (`ModuleLifecycleHost` резолвит его по ключу). `IHostedService` в модулях запрещён.
 - Инструкция целиком — `../kouki-knowledge/docs/modules/how-to-create.md`.
 
 ## Хуки: единственная дверь чтения (T144)
@@ -160,6 +172,7 @@ questions, journal, dashboard, obsidian) живут отдельными реп�
 | новый источник (телеграм, панель…) | `TaskSources` + валидация на границе |
 | HTTP-эндпоинт модуля (задачи/напоминания/вопросы/журнал) | в репо модуля: `src/Kouki.<Id>/Web/<Id>WebEndpoints.cs` (`MapEndpoints` из `IKoukiWebModule`); хост оставляет `/api/health`, `/api/command`, `/api/context`, `/api/classifiers`, `/api/speech`, `/api/transcribe`, `/api/firmware*` |
 | новый эндпоинт ядра | `Kouki.Kagedama.Api/Api/ApiEndpoints.cs` + DTO в `Kouki.Kagedama.Contracts/Api/ApiContracts.cs`; бизнес-логику — в модуль |
+| wake-телеметрия и аудит сэмплов (T145) | только в репо модуля telemetry: `../modules/kouki-module-telemetry/src/Kouki.Telemetry/Web/WakeTelemetryWebEndpoints.cs` (`/api/v1/telemetry/*`, страница `/telemetry/review`); в ядре остались лишь DTO/интерфейсы `Kouki.Kagedama.Contracts/WakeTelemetry.cs` — старые таблицы `wake_*` в `kouki.sqlite` не читаются и не пишутся, их удаляют вручную |
 | статика дашборда | `../modules/kouki-module-dashboard/src/Kouki.Dashboard/wwwroot` |
 | новый хук (дверь чтения) | в репо модуля: дескриптор в `<Id>Module.Hooks` (`IHookModule`), провайдер `IHookProvider` в `ConfigureServices`, `capabilities.hooks.provide` в `module.json`, страница `docs/hooks/<hook>.md` в банке — правила `../kouki-knowledge/docs/hooks/README.md`; хостовые хуки — `Kouki.Kagedama.Api/Api/HostHooks.cs` |
 | новый MCP-инструмент | в репо модуля: дескриптор в `<Id>Module.McpTools`, обёртка-команда с `[CommandSurface(CommandSurfaces.Mcp)]`; встроенные ядра — `kouki_context`, `hooks_list`, `hook_read` в `Kouki.Kagedama.Mcp/KoukiMcpTools.cs` (`kouki_telemetry` — в модуле телеметрии) |
