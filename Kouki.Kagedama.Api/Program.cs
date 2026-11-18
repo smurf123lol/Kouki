@@ -179,6 +179,7 @@ builder.Services.AddConsoleAdapters();
 pluginLoader.ApplyServices(builder.Services);
 builder.Services.AddSingleton(pluginLoader);
 builder.Services.AddSingleton(modulesReport);
+builder.Services.AddHookRegistry(modulesReport);
 
 // Голос: без пакета sherpa-onnx работает заглушка (503 на /api/voice),
 // с -p:KoukiEnableSherpa=true подключается настоящее распознавание.

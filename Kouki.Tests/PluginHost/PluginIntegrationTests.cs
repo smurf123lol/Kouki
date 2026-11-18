@@ -207,6 +207,7 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
 
 
         services.AddSingleton(report);
+        services.AddHookRegistry(report);
         using ServiceProvider provider = services.BuildServiceProvider();
         KoukiHosting.InitializeKouki(provider, "mcp-tools-test");
 
@@ -214,9 +215,12 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
             provider.GetRequiredService<IRouter>(),
             provider.GetRequiredService<Kouki.Shimi.Context.IContextRegistry>(),
             provider.GetRequiredService<ModulesReport>(),
-            provider.GetRequiredService<CommandRegistry>());
+            provider.GetRequiredService<CommandRegistry>(),
+            provider.GetRequiredService<IHookRegistry>());
 
         Assert.Contains(tools.Tools, tool => tool.Name == "fixture_mcp");
+        Assert.Contains(tools.Tools, tool => tool.Name == "hooks_list");
+        Assert.Contains(tools.Tools, tool => tool.Name == "hook_read");
         Assert.DoesNotContain(tools.Tools, tool => tool.Name == "fixture_internal");
         Assert.Equal(Kouki.Kagedama.Mcp.KoukiMcpTools.BuiltInTools.Count + 1, tools.Tools.Count);
 
@@ -273,6 +277,7 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
         loader.ApplyServices(builder.Services);
         builder.Services.AddSingleton(loader);
         builder.Services.AddSingleton(report);
+        builder.Services.AddHookRegistry(report);
 
         if (includeApi)
         {

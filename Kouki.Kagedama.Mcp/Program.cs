@@ -115,6 +115,7 @@ services.AddKoukiCore(hostSettings);
 pluginLoader.ApplyServices(services);
 services.AddSingleton(pluginLoader);
 services.AddSingleton(modulesReport);
+services.AddHookRegistry(modulesReport);
 
 services.AddConsoleAdapters();
 services.AddUn();

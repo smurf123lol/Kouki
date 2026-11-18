@@ -30,6 +30,7 @@ public sealed class KoukiMcpTools
 
     private readonly IRouter _router;
     private readonly IContextRegistry _contexts;
+    private readonly IHookRegistry? _hooks;
     private readonly IReadOnlyList<McpToolDescriptor> _tools;
     private readonly IReadOnlyDictionary<string, ModuleToolDescriptor> _moduleTools;
 
@@ -40,14 +41,17 @@ public sealed class KoukiMcpTools
     /// <param name="contexts">Реестр контекстов исполнения.</param>
     /// <param name="modules">Отчёт плагин-хоста: модульные MCP-инструменты.</param>
     /// <param name="registry">Реестр команд: по нему проверяются поверхности модульных инструментов.</param>
+    /// <param name="hooks">Реестр хуков ядра: инструменты <c>hooks_list</c>/<c>hook_read</c>.</param>
     public KoukiMcpTools(
         IRouter router,
         IContextRegistry contexts,
         ModulesReport? modules = null,
-        CommandRegistry? registry = null)
+        CommandRegistry? registry = null,
+        IHookRegistry? hooks = null)
     {
         _router = router ?? throw new ArgumentNullException(nameof(router));
         _contexts = contexts ?? throw new ArgumentNullException(nameof(contexts));
+        _hooks = hooks;
         (_tools, _moduleTools) = BuildTools(modules, registry);
     }
 
@@ -64,6 +68,22 @@ public sealed class KoukiMcpTools
             "kouki_telemetry",
             "Показывает агрегированную телеметрию обращений к API (число запросов, ошибок, среднее время ответа, объём аудио) за окно в часах.",
             Schema(new[] { ("hours", "integer", "Окно в часах, по умолчанию 24, диапазон 1…168.") })),
+        new McpToolDescriptor(
+            "hooks_list",
+            "Показывает хуки ядра: объявленные дескрипторы (имя, владелец, версия, режим, TTL, кто может читать). Данные хука не отдаются — только контракт.",
+            Schema(Array.Empty<(string, string, string)>())),
+        new McpToolDescriptor(
+            "hook_read",
+            "Читает конверт хука ядра: голова (hook/owner/version/mode/generatedAt/seq/nextCursor/hasMore/ttlMs) и свободное тело data. Параметры since/cursor/limit — для ленты.",
+            Schema(
+                new[]
+                {
+                    ("hook", "string", "Имя хука из hooks_list."),
+                    ("since", "string", "Нижняя граница выборки (для ленты)."),
+                    ("cursor", "string", "Курсор следующей страницы (для ленты)."),
+                    ("limit", "integer", "Сколько записей вернуть; клампится по дескриптору."),
+                },
+                required: "hook")),
     };
 
     /// <summary>
@@ -169,6 +189,8 @@ public sealed class KoukiMcpTools
         {
             "kouki_telemetry" or "list_telemetry" => await TelemetryAsync(args, cancellationToken).ConfigureAwait(false),
             "kouki_context" => Context(),
+            "hooks_list" => HooksList(),
+            "hook_read" => await ReadHookAsync(args, cancellationToken).ConfigureAwait(false),
             _ => throw new ArgumentException($"Unknown tool '{name}'.", nameof(name)),
         };
 
@@ -228,6 +250,73 @@ public sealed class KoukiMcpTools
             ["hasServiceProvider"] = context.Services is not null,
         };
     }
+
+    /// <summary>
+    /// Хуки ядра: список дескрипторов без данных. Пустой список — штатное состояние
+    /// (модулей с хуками нет), а не ошибка.
+    /// </summary>
+    private JsonNode HooksList()
+    {
+        var hooks = new JsonArray();
+        foreach (HookDescriptor descriptor in _hooks?.Descriptors ?? Array.Empty<HookDescriptor>())
+        {
+            hooks.Add(new JsonObject
+            {
+                ["hook"] = descriptor.Name,
+                ["owner"] = descriptor.Owner,
+                ["version"] = descriptor.Version,
+                ["mode"] = descriptor.Mode.ToString().ToLowerInvariant(),
+                ["ttlMs"] = descriptor.TtlMs,
+                ["auth"] = descriptor.Auth,
+                ["readers"] = new JsonArray(descriptor.Readers.Select(reader => (JsonNode?)reader).ToArray()),
+                ["docsPath"] = descriptor.DocsPath,
+                ["maxLimit"] = descriptor.MaxLimit,
+            });
+        }
+
+        return new JsonObject { ["hooks"] = hooks };
+    }
+
+    /// <summary>
+    /// Читает конверт хука от имени хоста. Ошибка ядра (неизвестный хук, запрет
+    /// читателю, плохой курсор, невалидный конверт) отдаётся MCP-клиенту как
+    /// <c>isError</c> с машинным кодом в тексте.
+    /// </summary>
+    private async Task<JsonNode> ReadHookAsync(JsonObject args, CancellationToken cancellationToken)
+    {
+        if (_hooks is null)
+        {
+            throw new InvalidOperationException("hook_read: реестр хуков в этом хосте не зарегистрирован.");
+        }
+
+        if (OptionalString(args, "hook") is not { Length: > 0 } hook)
+        {
+            throw new ArgumentException("hook_read: обязательный аргумент 'hook' не задан.", nameof(args));
+        }
+
+        HookQuery query = new(
+            OptionalString(args, "since"),
+            OptionalString(args, "cursor"),
+            OptionalInt(args, "limit"));
+
+        try
+        {
+            HookEnvelope envelope = await _hooks
+                .ReadAsync(hook, HookCallers.Host, query, cancellationToken)
+                .ConfigureAwait(false);
+
+            return JsonSerializer.SerializeToNode(envelope, HookJson.Options)
+                   ?? throw new InvalidOperationException("hook_read: конверт хука не сериализуется.");
+        }
+        catch (HookException exception)
+        {
+            throw new InvalidOperationException(
+                $"hook_read {exception.Code}: {exception.Message}", exception);
+        }
+    }
+
+    private static string? OptionalString(JsonObject args, string name)
+        => args[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
     private async Task<JsonNode> TelemetryAsync(JsonObject args, CancellationToken cancellationToken)
     {

@@ -22,14 +22,22 @@ namespace Kouki.PluginHost;
 /// </remarks>
 public sealed class ModulesReport
 {
+    private readonly IReadOnlyDictionary<string, ModuleCapabilities> _capabilities;
+
     private IReadOnlyList<ModuleInfo> _modules;
 
     /// <summary>Создаёт отчёт по результатам загрузки.</summary>
     /// <param name="modules">Все модули в порядке обхода каталога.</param>
-    public ModulesReport(IReadOnlyList<ModuleInfo> modules)
+    /// <param name="capabilities">
+    /// Объявленные возможности из <c>module.json</c> по id модуля; <c>null</c> — без объявлений.
+    /// </param>
+    public ModulesReport(
+        IReadOnlyList<ModuleInfo> modules,
+        IReadOnlyDictionary<string, ModuleCapabilities>? capabilities = null)
     {
         ArgumentNullException.ThrowIfNull(modules);
         _modules = modules;
+        _capabilities = capabilities ?? new Dictionary<string, ModuleCapabilities>(StringComparer.Ordinal);
     }
 
     /// <summary>Все модули, включая пропущенные и сломанные.</summary>
@@ -49,6 +57,43 @@ public sealed class ModulesReport
             .Where(module => module.Module is not null)
             .SelectMany(module => module.Module!.McpTools)
             .ToArray();
+
+    /// <summary>
+    /// Дескрипторы хуков загруженных модулей в порядке загрузки (T144).
+    /// </summary>
+    /// <remarks>
+    /// Источник — <see cref="IHookModule.Hooks"/> модуля; ядро уже проверило, что
+    /// каждый дескриптор объявлен в <c>capabilities.hooks.provide</c> и что имя не
+    /// повторяется между модулями. Пустой список — штатное состояние: модулей с
+    /// хуками нет.
+    /// </remarks>
+    public IReadOnlyList<HookDescriptor> Hooks
+        => HookModules
+            .Where(module => module.Module is IHookModule)
+            .SelectMany(module => ((IHookModule)module.Module!).Hooks)
+            .ToArray();
+
+    /// <summary>Модули, объявившие чтение чужих хуков (<c>capabilities.hooks.read</c>).</summary>
+    /// <remarks>
+    /// Хосту эти id нужны, чтобы внедрить <see cref="IHookReader"/> именно читающим
+    /// модулям; сам факт чтения ядро ещё раз проверяет по <see cref="HookDescriptor.Readers"/>.
+    /// </remarks>
+    public IReadOnlyList<string> HookReaderModuleIds
+        => _modules
+            .Where(module => module.Status == ModuleLoadStatus.Loaded)
+            .Where(module => _capabilities.TryGetValue(module.Id, out ModuleCapabilities? capabilities)
+                             && capabilities.Hooks?.Read is { Count: > 0 })
+            .Select(module => module.Id)
+            .ToArray();
+
+    /// <summary>Загруженные модули, отдающие хуки (<see cref="IHookModule"/>).</summary>
+    public IEnumerable<ModuleInfo> HookModules
+        => LoadedModules.Where(module => module.Module is IHookModule);
+
+    /// <summary>Объявленные возможности модуля (T144); <c>null</c>, если манифест их не задавал.</summary>
+    /// <param name="moduleId">Идентификатор модуля.</param>
+    internal ModuleCapabilities? CapabilitiesOf(string moduleId)
+        => _capabilities.TryGetValue(moduleId, out ModuleCapabilities? capabilities) ? capabilities : null;
 
     /// <summary>Карта «сборка с командами → id модуля-владельца».</summary>
     public IReadOnlyDictionary<Assembly, string> AssemblyOwners
