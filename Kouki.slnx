@@ -23,6 +23,7 @@
   <Project Path="Kouki.Questions/Kouki.Questions.csproj" />
   <Project Path="Kouki.Journal/Kouki.Journal.csproj" />
   <Project Path="Kouki.Dashboard/Kouki.Dashboard.csproj" />
+  <Project Path="Kouki.PluginHost/Kouki.PluginHost.csproj" />
   <Project Path="Shimi/Shimi.csproj" />
   <Project Path="Adapters.Console/Kouki.Adapters.Console.csproj" />
 </Solution>

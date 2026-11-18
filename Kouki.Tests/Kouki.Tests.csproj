@@ -36,6 +36,17 @@
     <ProjectReference Include="..\Shimi\Shimi.csproj" />
     <ProjectReference Include="..\Adapters.Console\Kouki.Adapters.Console.csproj" />
     <ProjectReference Include="..\tools\Kouki.IntentDataset\Kouki.IntentDataset.csproj" />
+    <ProjectReference Include="..\Kouki.PluginHost\Kouki.PluginHost.csproj" />
+    <!-- Хостовая версия приватной зависимости модуля A: тест доказывает конфликт версий 1.0.0 vs 2.0.0. -->
+    <ProjectReference Include="PluginHost\Fixtures\DepV1\DepV1.csproj" />
+    <!-- Модули-фикстуры нужны только как файлы для загрузчика: в вывод тестов не копируются. -->
+    <ProjectReference Include="PluginHost\Fixtures\ModuleA\ModuleA.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="PluginHost\Fixtures\ModuleB\ModuleB.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Фикстуры модулей — отдельные сборки; в компиляцию тестов они не входят. -->
+    <Compile Remove="PluginHost\Fixtures\**\*.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Kouki.PluginHost</RootNamespace>
+    <AssemblyName>Kouki.PluginHost</AssemblyName>
+
+    <PackageId>Kouki.PluginHost</PackageId>
+    <Description>Плагин-хост Kouki: загрузка модулей из каталога в отдельный AssemblyLoadContext.</Description>
+    <PackageTags>kouki;plugin;modules;host</PackageTags>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      FrameworkReference даёт DI/Logging/Microsoft.AspNetCore.*; явные PackageReference на
+      Microsoft.Extensions.* избыточны (NU1510) — пакеты уже приходят с общей платформой.
+      IKoukiWebModule объявляет MapEndpoints(IEndpointRouteBuilder): без ASP.NET Core не обойтись.
+    -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Shimi\Shimi.csproj" />
+    <ProjectReference Include="..\Kouki.Mugura\Kouki.Mugura.csproj" />
+    <ProjectReference Include="..\Kouki.Kagedama.Contracts\Kouki.Kagedama.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
