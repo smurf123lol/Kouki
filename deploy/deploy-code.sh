@@ -111,6 +111,13 @@ for name in Kouki.Kagedama.Api.dll appsettings.json Kouki.PluginHost.dll \
     [ -e "$FROM/$name" ] || die "в артефакте нет $name — это не тот каталог (нужен корень артефакта publish/linux-x64)"
 done
 
+# Нативная SQLite — тоже часть публикации (publish-linux.sh проверяет её отдельно).
+# Без `libe_sqlite3*` приложение упадёт на подключении к БД, а rsync --delete снесёт
+# рабочий `libe_sqlite3.so` из прода (T160).
+if ! find "$FROM_REAL" -type f -name 'libe_sqlite3*' -print -quit | grep -q .; then
+    die "в артефакте нет нативной SQLite (libe_sqlite3*) — это не публикация tools/publish-linux.sh"
+fi
+
 # Маркеры целей: иначе --delete доберётся до чужого каталога (например, --mcp-dir /opt/kouki
 # снесёт и app, и mcp). Проверяются оба каталога, а не только app.
 [ -e "$APP_DIR_REAL/Kouki.Kagedama.Api.dll" ] || [ -e "$APP_DIR_REAL/Kagedama.api.dll" ] || die "$APP_DIR_REAL не похож на установленный сервер (нет Kouki.Kagedama.Api.dll)"

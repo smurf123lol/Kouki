@@ -590,6 +590,58 @@ public sealed class DeployToolingAssetsTests
     }
 
     [Fact]
+    public void Deploy_checks_native_sqlite_like_publish()
+    {
+        // T160: список артефактов deploy-code обязан быть 1:1 с publish-linux.sh,
+        // включая нативную SQLite — иначе --delete снесёт рабочий libe_sqlite3.so.
+        var script = DeployCode();
+
+        Assert.Contains("libe_sqlite3", script, StringComparison.Ordinal);
+        Assert.Contains("нативной SQLite", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Deploy_refuses_an_artifact_without_native_sqlite()
+    {
+        // Без нативной SQLite приложение упадёт на подключении к БД, а rsync --delete
+        // снесёт рабочий libe_sqlite3.so из прода (T160).
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        string root = Directory.CreateTempSubdirectory("kouki-artifact-sqlite-").FullName;
+        string artifact = Path.Combine(root, "artifact");
+        string app = Path.Combine(root, "app");
+        string mcp = Path.Combine(root, "mcp");
+        string stub = Path.Combine(root, "stub");
+        try
+        {
+            CreateDeployShape(artifact, app, mcp, stub);
+            File.Delete(Path.Combine(artifact, "libe_sqlite3.so"));
+
+            var env = new Dictionary<string, string>
+            {
+                ["PATH"] = stub + ":" + (Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin:/bin"),
+            };
+            var result = RunBashWithEnv(
+                TestPaths.Path("deploy", "deploy-code.sh"), env,
+                "--from", artifact, "--app-dir", app, "--mcp-dir", mcp);
+
+            Assert.Equal(1, result.Rc);
+            Assert.Contains("libe_sqlite3", result.Error, StringComparison.Ordinal);
+            Assert.Contains("нативной SQLite", result.Error, StringComparison.Ordinal);
+            Assert.Equal("OLD-API", File.ReadAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll")));
+            Assert.Equal("OLD-MCP", File.ReadAllText(Path.Combine(mcp, "Kouki.Kagedama.Mcp.dll")));
+            Assert.False(Directory.Exists(app + ".prev"), "до проверки нативной SQLite копия создаваться не должна");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Deploy_refuses_to_copy_a_self_contained_artifact_over_a_framework_dependent_target()
     {
         // Major 2 раунда 7: строка :142 проверялась только по тексту.
@@ -1215,6 +1267,8 @@ public sealed class DeployToolingAssetsTests
         File.WriteAllText(Path.Combine(artifact, "mcp", "Kouki.Kagedama.Mcp.dll"), "NEW-MCP-CONTENT");
         File.WriteAllText(Path.Combine(artifact, "mcp", "appsettings.json"), "{}");
         File.WriteAllText(Path.Combine(artifact, "libcoreclr.so"), "x");
+        // Нативная SQLite — часть списка артефакта 1:1 с publish-linux.sh (T160).
+        File.WriteAllText(Path.Combine(artifact, "libe_sqlite3.so"), "x");
         File.WriteAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll"), "OLD-API");
         File.WriteAllText(Path.Combine(app, "libcoreclr.so"), "OLD-RUNTIME");
         // Остатки старых ASR-нативок в проде: с T149 слух в модуле `un`, ядро их больше
