@@ -45,15 +45,12 @@ builder.Configuration.GetSection(KoukiServerOptions.SectionName).Bind(serverOpti
 
 string configuredDatabase = serverOptions.DatabasePath;
 string configuredAudio = serverOptions.AudioDirectory;
-string configuredTelemetry = serverOptions.TelemetryDirectory;
 string configuredModel = serverOptions.SpeechModelDirectory;
 
 serverOptions.DatabasePath = KoukiPaths.Resolve(
     serverOptions.DatabasePath, "kouki.sqlite", nameof(KoukiServerOptions.DatabasePath), serverOptions.RequireAbsolutePaths);
 serverOptions.AudioDirectory = KoukiPaths.Resolve(
     serverOptions.AudioDirectory, "audio", nameof(KoukiServerOptions.AudioDirectory), serverOptions.RequireAbsolutePaths);
-serverOptions.TelemetryDirectory = KoukiPaths.Resolve(
-    serverOptions.TelemetryDirectory, "telemetry", nameof(KoukiServerOptions.TelemetryDirectory), serverOptions.RequireAbsolutePaths);
 serverOptions.SpeechModelDirectory = KoukiPaths.Resolve(
     serverOptions.SpeechModelDirectory, "models", nameof(KoukiServerOptions.SpeechModelDirectory), serverOptions.RequireAbsolutePaths);
 serverOptions.SpeechVoiceDirectory = KoukiPaths.Resolve(
@@ -231,7 +228,6 @@ app.Logger.LogInformation(
 // Относительный путь в конфигурации — не ошибка, но на сервере это почти всегда сюрприз.
 LogResolvedPath(app.Logger, nameof(KoukiServerOptions.DatabasePath), configuredDatabase, options.DatabasePath);
 LogResolvedPath(app.Logger, nameof(KoukiServerOptions.AudioDirectory), configuredAudio, options.AudioDirectory);
-LogResolvedPath(app.Logger, nameof(KoukiServerOptions.TelemetryDirectory), configuredTelemetry, options.TelemetryDirectory);
 LogResolvedPath(app.Logger, nameof(KoukiServerOptions.SpeechModelDirectory), configuredModel, options.SpeechModelDirectory);
 
 // Жизненный цикл модулей (T146): старт после сборки провайдера и инициализации БД,

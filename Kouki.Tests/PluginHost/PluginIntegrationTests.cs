@@ -327,7 +327,6 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
     {
         DatabasePath = Path.Combine(directory, "kouki.sqlite"),
         AudioDirectory = Path.Combine(directory, "audio"),
-        TelemetryDirectory = Path.Combine(directory, "telemetry"),
         Token = Token,
         MaxTextLength = 2000,
         TagMode = TagModes.Extract,
