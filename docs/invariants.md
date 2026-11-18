@@ -40,10 +40,15 @@
    почему это чтение мимо команды. Новый такой эндпоинт — только с таким комментарием.
    Хост MCP поэтому получает в конструктор только `TaskIntakeService`, `IRouter` и
    `IContextRegistry`: если ему понадобилось хранилище, значит операция забыла команду.
-- Код: `Kouki.Kagedama.Api/Api/ApiEndpoints.cs`, `Kouki.Kagedama.Mcp/KoukiMcpTools.cs`; исключения — `GET /api/tasks/{id}`, `GET /api/reminders/due`.
+   **С T144 наружу (в UI/скрипты) читаем только через `/api/hooks/*`**; параметризованные
+   чтения и записи — `POST /api/command`. Предметные эндпоинты модулей — только для служебных
+   клиентов, не для дашборда.
+- Код: `Kouki.Kagedama.Api/Api/ApiEndpoints.cs`, `Kouki.Kagedama.Api/Api/HookEndpoints.cs`, `Kouki.Kagedama.Mcp/KoukiMcpTools.cs`; исключения — `GET /api/tasks/{id}`, `GET /api/reminders/due`.
 
 8. **Авторизация fail-closed.** Пустой `Kouki:Token` — это ошибка запуска, а не «без пароля».
-   Открытый режим — только явный `Kouki:AllowAnonymous=true`.
+   Открытый режим — только явный `Kouki:AllowAnonymous=true`. С T144 `/api/*` закрыт по
+   умолчанию: открыты только `/api/health` (точное совпадение) и префиксы из
+   `Kouki:PublicPaths`; `/api/hooks*` публичным не становится. Не-`/api` (статика) открыта.
 - Код: `Kouki.Kagedama.Api/Auth/TokenAuthMiddleware.cs`, `Kouki.Kagedama.Api/KoukiServerOptions.cs`.
 
 9. **Команды описываются атрибутом на классе-обработчике**, не на DTO:
@@ -76,3 +81,22 @@
     `<PackageReference Include="…" />` без `Version`: иначе версии `Microsoft.Extensions.*`
     снова разойдутся по проектам (и один и тот же `Logging` приедет дважды).
 - Код: `Directory.Packages.props`; проверка: `grep -rn "Version=" --include=*.csproj .` пуст (кроме оговорённых исключений).
+
+## Гарды и дверь чтения (T144)
+
+Три правила, которые проверяются тестами (`Kouki.Tests/ApiAuthTests.cs`,
+`Kouki.Tests/PluginHost/CommandGuardTests.cs`, `Kouki.Tests/PluginHost/HooksTests.cs`) и
+описаны в банке (`../kouki-knowledge/docs/core/hooks.md`):
+
+- **Хук — только чтение.** `GET /api/hooks/{hook}` не меняет состояние; голова конверта —
+  правила ядра, тело `data` — стабильный контракт модуля (несовместимое изменение — `version + 1`).
+  `snapshot` обязан менять `seq` при изменении `data` (иначе ETag/304 отдаст старое тело).
+- **Поверхности команд — единственный способ открыть команду наружу.** Без
+  `[CommandSurface]` команда `Internal` и не видна ни `POST /api/command` (`Api`), ни MCP
+  (`Mcp`). `ICommandAccessPolicy` подключена в Api/Mcp (`AddCommandGuards`): host вызывает всё,
+  чужой модуль — только `Public`, иначе `command_forbidden`.
+- **Модуль не ходит в предметные эндпоинты другого модуля.** Обмен — интерфейсы в
+  `Contracts` и DI; данные наружу — хуком; параметризованное чтение/запись — командой.
+  `SharedAssemblyPolicy` держит общие сборки ядра (`Yasabi`, `Un`, `Kagedama.Transport`,
+  `Kagedama.Data`, `Kotae`, `Kagedama`, `Adapters.Console`) в default ALC; дубль имени команды
+  (между модулями или внутри модуля) — модуль `failed` `duplicate_command:<name>`, хост жив.
