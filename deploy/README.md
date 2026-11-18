@@ -43,7 +43,7 @@ scp -r publish/linux-x64 kouki@server:/tmp/kouki-publish
 # 2. установка (создаст пользователя, каталоги, юнит, токен)
 sudo bash /tmp/kouki-publish/deploy/install.sh /tmp/kouki-publish
 
-# 3. модель распознавания (иначе /api/voice отвечает 503)
+# 3. модель распознавания для модуля un (иначе /api/transcribe и /api/speech отвечают 503)
 sudo rsync -a models/asr/sherpa-onnx-whisper-small/ /var/lib/kouki/models/asr/sherpa-onnx-whisper-small/
 sudo chown -R kouki:kouki /var/lib/kouki/models
 
@@ -480,7 +480,7 @@ ss -ltnp | grep 5300                   # слушает ли порт
 | --- | --- |
 | `Путь 'X' должен быть абсолютным` | в env-файле относительный путь |
 | `token-not-configured` в ответе | пустой `Kouki__Token`, а API закрыт по умолчанию |
-| `/api/voice` → 503 | нет модели или сервер собран без `-p:KoukiEnableSherpa=true` |
+| `/api/transcribe` или `/api/speech` → 503 | stage модуля `un` собран без `--with-sherpa` (пересобрать `bash tools/stage-modules.sh --with-sherpa`), либо нет модели/голоса — причина в стартап-логе `UnLifecycle` |
 | `Kouki: база данных …` не совпадает | смотрите строку `Путь … относительный` в логе |
 
 ## Чего здесь сознательно нет

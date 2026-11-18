@@ -17,11 +17,12 @@ dotnet build   Kouki.slnx --no-restore -m:1 -nodeReuse:false
 ### Поднять сервер
 
 ```powershell
-# без распознавания речи — быстрый цикл разработки
-dotnet run --project Kouki.Kagedama.Api --urls http://127.0.0.1:5300
+# ядро (слух — модуль un, см. modules\kouki-module-un: отдельная сборка/включение)
+$env:KOUKI_TOKEN = 'ваш-токен'; dotnet run --project Kouki.Kagedama.Api --urls http://127.0.0.1:5300
 
-# с распознаванием (sherpa-onnx, model в models\asr) — всё через один скрипт
-$env:KOUKI_TOKEN = 'ваш-токен'; tools\run-server.ps1 -Port 5300
+# с распознаванием: собрать модуль un с пакетом sherpa и включить его в Kouki__EnabledModules
+#   modules\kouki-module-un: dotnet build с пакетом sherpa (флаг — в README модуля)
+#   на сервере: bash tools/stage-modules.sh --with-sherpa (и EnabledModules=…,un)
 ```
 
 Токен обязателен: без него сервер не стартует (fail-closed). Для локальной отладки можно
@@ -48,7 +49,7 @@ dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll
 | --- | --- |
 | `Kouki.Shimi` | контракты окружения: файлы, терминал, состояние, речь (`ISpeechTranscriber`) |
 | `Kouki.Mugura` | команды: атрибуты, реестр, фабрика, диспетчер, роутеры, подтверждения |
-| `Kouki.Un` | распознавание речи (sherpa-onnx + заглушка), включается флагом сборки |
+| Модуль `un` (внешний репозиторий `modules/kouki-module-un`) | распознавание/синтез речи (sherpa-onnx + заглушки 503); включается `EnabledModules` и флагом sherpa при сборке модуля. В ядре слуха нет (T149) |
 | `Kouki.Adapters.Console` | консольные адаптеры и их регистрация |
 | `Kouki.Yasabi` | классификация фразы (правила), журнал вердиктов, `IIntentRouter` |
 | `Kouki.Kagedama.Contracts` | интерфейсы данных, статусы, приоритеты, источники, исходы |
@@ -62,7 +63,7 @@ dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll
 | `Kouki.Kagedama.Api` | HTTP-хост; дашборд подключается модулем `Kouki.Dashboard` |
 | `Kouki.Kagedama.Mcp` | MCP-сервер по stdio для агентов |
 | `Kouki.Kagedama.Bot` | Telegram-бот |
-| `tools\Kouki.SpeechLab` | синтез/распознавание для проверок без микрофона |
+| `modules\kouki-module-un\tools\Kouki.SpeechLab` | синтез/распознавание для проверок без микрофона (стенд модуля `un`) |
 
 ## Как добавить команду
 
@@ -116,7 +117,7 @@ public sealed class CountTasksHandler(ITaskStore store) : ICommandHandler<CountT
   источник при разборе «почему задача не создалась».
 - Журнал разбора (`classifications`) — второй: там вердикт классификатора, подсказка сессии,
   уверенность и текст. Он же датасет — не затирай его.
-- Если сервер собрался без флага sherpa, в лог придёт предупреждение с точной командой пересборки.
+- Если модуль `un` собран без пакета sherpa (или stage без `--with-sherpa`), `/api/transcribe` и `/api/speech` отвечают 503, а причина — в стартап-логе `UnLifecycle`; пересборка — `bash tools/stage-modules.sh --with-sherpa`.
 
 ## Коммиты
 
