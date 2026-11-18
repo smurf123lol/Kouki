@@ -123,19 +123,20 @@ questions, journal, dashboard, obsidian) живут отдельными реп�
 страницы хуков — `../kouki-knowledge/docs/hooks/README.md`, архитектура —
 `../kouki-knowledge/docs/core/hooks.md`.
 
-- Хук объявляется в `module.json` → `capabilities.hooks.provide`; дескриптор — `IKoukiModule.Hooks`
-  (`IHookModule`), провайдер — `IHookProvider`; читатель чужого хука — `IHookReader`
-  (только при `capabilities.hooks.read`, keyed `module:<id>`).
+- Хук объявляется в `module.json` → `capabilities.hooks.provide`; дескриптор — `IHookModule.Hooks`
+  (отдельный интерфейс, `IKoukiModule` не менялся), провайдер — `IHookProvider`; читатель чужого
+  хука — `IHookReader` (только при `capabilities.hooks.read`, DI-ключ — id модуля, caller-id `module:<id>`).
 - Хостовые хуки `system.health` (ttl 15 с) и `modules.info` (ttl 5 с) объявляет Api-хост
   (`Kouki.Kagedama.Api/Api/HostHooks.cs`), readers `["host"]` — модулям недоступны; MCP-хост
   хостовых хуков не отдаёт.
-- `snapshot` обязан менять `seq` при изменении `data`; `append` двигает `nextCursor`;
+- `snapshot` обязан менять `seq` при изменении `data` (у штатных провайдеров `seq` — хеш тела);
+  `append` двигает `nextCursor`;
   клиент опрашивает не чаще `ttlMs` (эталон — дашборд: `POLL_FLOOR_MS = 1000` + `If-None-Match`).
 - Параметризованные чтения и любые записи — `POST /api/command` (публичная поверхность
   `Api`); `?confirm=true` — только для команд с `RequiresConfirmation`.
 - MCP: `tools/list` = 3 builtin (`kouki_context`, `hooks_list`, `hook_read`) + модульные
-  инструменты; `kouki_telemetry` теперь модульный инструмент телеметрии со схемой
-  `{kind, count, items}` (не прежняя сводка по часам).
+  инструменты; `kouki_telemetry` теперь модульный инструмент телеметрии: вход `{kind?, since?, limit?}`,
+  ответ `{kind, count, items}` (не прежняя сводка по часам).
 
 ## Гарды ядра (T144 П2)
 
