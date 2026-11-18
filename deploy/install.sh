@@ -271,8 +271,8 @@ fi
 
 if [ -z "$SOURCE" ] || [ ! -f "$SOURCE/Kouki.Kagedama.Api.dll" ]; then
     echo "Нужен каталог публикации с Kouki.Kagedama.Api.dll: sudo $0 /path/to/publish" >&2
-    echo "Собрать: tools/publish-linux.ps1 (Windows) или" >&2
-    echo "  dotnet publish Kouki.Kagedama.Api/Kouki.Kagedama.Api.csproj -c Release -r linux-x64 --self-contained false -p:KoukiEnableSherpa=true -o publish/linux-x64" >&2
+    echo "Собрать: tools/publish-linux.ps1 (Windows) или tools/publish-linux.sh (Linux)" >&2
+    echo "  bash tools/publish-linux.sh --output publish/linux-x64" >&2
     exit 2
 fi
 
@@ -406,17 +406,6 @@ if [ "$WITH_CADDY" -eq 1 ]; then
         echo "   адрес: https://$KOUKI_DOMAIN"
     fi
     echo "   открыть порты: ufw allow 80,443/tcp"
-fi
-
-MODEL_FILE="$DATA_DIR/models/asr/sherpa-onnx-whisper-small/small-encoder.int8.onnx"
-if [ ! -f "$MODEL_FILE" ]; then
-    echo
-    echo "ВНИМАНИЕ: модель распознавания не найдена:"
-    echo "  $MODEL_FILE"
-    echo "Сервер поднимется и без неё (health 200), но /api/voice будет отвечать 503."
-    echo "Скопируйте каталог модели и выдайте права:"
-    echo "  rsync -a models/asr/sherpa-onnx-whisper-small/ $DATA_DIR/models/asr/sherpa-onnx-whisper-small/"
-    echo "  chown -R $USER_NAME:$USER_NAME $DATA_DIR/models"
 fi
 
 TOKEN_HINT="$(grep '^Kouki__Token=' "$ENV_FILE" | cut -d= -f2- || true)"

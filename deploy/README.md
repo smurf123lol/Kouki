@@ -75,6 +75,27 @@ curl -H "Authorization: Bearer $(sudo grep '^Kouki__Token=' /etc/kouki/kouki.env
 остановит старт с сообщением, какая именно настройка виновата (типичная ошибка
 переноса — «сервер запустился, а база пустая»).
 
+## Модули и слух (T149)
+
+Слух (`POST /api/transcribe`, `POST /api/speech`) в ядре больше не живёт: его
+обслуживает модуль `un` (`modules/kouki-module-un`). Ядро ставится этим артефактом,
+модули — отдельно, из чекаута Kouki:
+
+```bash
+bash tools/stage-modules.sh --with-sherpa          # рабочий слух (пакет sherpa-onnx)
+sudo bash deploy/deploy-all-modules.sh --with-sherpa
+# /etc/kouki/kouki.env: Kouki__EnabledModules=tasks,reminders,questions,journal,dashboard,obsidian,telemetry,un
+sudo systemctl restart kouki
+```
+
+Без `--with-sherpa` (эквивалент `KOUKI_SHERPA=1`) stage собирается без движка за
+секунды: модуль грузится, но `/api/transcribe` и `/api/speech` отвечают `503` с
+известной причиной — это **штатное** состояние стенда без sherpa, и `smoke.sh`
+трактует такой `503` как предупреждение, а не провал деплоя. Модели ASR/TTS
+кладутся в каталоги из `kouki.env` (`Kouki__Speech__ModelDirectory`,
+`Kouki__Speech__VoiceDirectory`); без них слух тоже отвечает `503`, но с другой
+причиной (её видно в `UnLifecycle`).
+
 ## Telegram-бот (необязательно)
 
 Бот — отдельный процесс в том же артефакте, в подкаталоге `bot/` (у него свой
@@ -364,7 +385,8 @@ journalctl -u shara-snapshot -n 30 --no-pager
 Отключение снимков при установке: `./deploy/install.sh --no-shara-snapshots`.
 
 `deploy/smoke.sh` проверяет то, что ломалось при переезде: сервисы, `/api/health`,
-классификаторы с токеном, очередь напоминаний, синтез (`/api/speech`), шару
+классификаторы с токеном, очередь напоминаний, синтез (`/api/speech`; его
+`503`-заглушка без sherpa — warn, а не провал), шару
 `/srv/files`, страницу токена DSH, включённый таймер бэкапа и отсутствие ошибок
 у бота за два часа. По флагу `--with-writes` добавляется ответчик
 (`/api/intake` с `intent=ask`).

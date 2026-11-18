@@ -13,9 +13,11 @@ set -euo pipefail
 
 usage() {
     cat <<'USAGE'
-Использование: deploy-all-modules.sh [--keep-old] [--stage <dir>] [--modules <dir>]
+Использование: deploy-all-modules.sh [--keep-old] [--with-sherpa] [--stage <dir>] [--modules <dir>]
 
   --keep-old       не удалять из каталога модулей старые версии (прокидывается в deploy-module.sh)
+  --with-sherpa    собрать модуль `un` с пакетом sherpa-onnx (рабочий слух; без него —
+                   быстрый stage с 503-заглушкой). Эквивалент: KOUKI_SHERPA=1
   --stage <dir>    куда собирать stage (по умолчанию <workspace>/_scratch/modules-stage)
   --modules <dir>  каталог с репозиториями модулей (по умолчанию <workspace>/modules)
   -h, --help       эта справка
@@ -36,9 +38,15 @@ STAGE="$WORKSPACE_ROOT/_scratch/modules-stage"
 MODULES_ROOT="${KOUKI_MODULES_ROOT:-$WORKSPACE_ROOT/modules}"
 
 KEEP_OLD=0
+WITH_SHERPA="${KOUKI_SHERPA:-0}"
+case "$WITH_SHERPA" in
+    1|true|TRUE|yes|on) WITH_SHERPA=1 ;;
+    *) WITH_SHERPA=0 ;;
+esac
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --keep-old) KEEP_OLD=1; shift ;;
+        --with-sherpa) WITH_SHERPA=1; shift ;;
         --stage) [[ $# -ge 2 ]] || die "после --stage нужен каталог."; STAGE="$2"; shift 2 ;;
         --stage=*) STAGE="${1#*=}"; shift ;;
         --modules) [[ $# -ge 2 ]] || die "после --modules нужен каталог."; MODULES_ROOT="$2"; shift 2 ;;
@@ -56,7 +64,14 @@ done
 [[ -d "$MODULES_ROOT" ]] || die "каталог модулей не найден: $MODULES_ROOT."
 
 echo "deploy-all-modules: каталог модулей: ${KOUKI_MODULES_DIR:-/opt/kouki/modules}"
-bash "$REPO_ROOT/tools/stage-modules.sh" --stage "$STAGE" --modules "$MODULES_ROOT"
+stage_args=(--stage "$STAGE" --modules "$MODULES_ROOT")
+if [[ "$WITH_SHERPA" -eq 1 ]]; then
+    stage_args+=(--with-sherpa)
+    echo "deploy-all-modules: модуль un собирается с sherpa-onnx (рабочий слух)"
+else
+    echo "deploy-all-modules: без sherpa — /api/transcribe и /api/speech будут отдавать 503-заглушку"
+fi
+bash "$REPO_ROOT/tools/stage-modules.sh" "${stage_args[@]}"
 
 # Раскладываем ровно собранные модули: <stage>/<id>/<version>/.
 count=0

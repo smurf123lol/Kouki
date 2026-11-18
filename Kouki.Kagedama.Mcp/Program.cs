@@ -9,7 +9,6 @@ using Kouki.Mugura.DependencyInjection;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.DependencyInjection;
 using Kouki.Shimi.ServiceAbstractions;
-using Kouki.Un;
 using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Yasabi;
 using Microsoft.Extensions.Configuration;
@@ -127,7 +126,6 @@ services.AddHookRegistry(
 services.AddCommandGuards(modulesReport);
 
 services.AddConsoleAdapters();
-services.AddUn();
 services.AddSingleton(provider => new KoukiMcpTools(
     provider.GetRequiredService<Kouki.Mugura.Dispatcher.IRouter>(),
     provider.GetRequiredService<Kouki.Shimi.Context.IContextRegistry>(),

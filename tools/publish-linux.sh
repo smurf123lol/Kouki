@@ -4,7 +4,8 @@
 # Зачем: на домашнем сервере нет `pwsh`, поэтому tools/publish-linux.ps1 там не
 # работает, а публиковать надо с сервера. Скрипт повторяет поведение `.ps1`:
 # собирает три артефакта: API в корень, бот в bot/, MCP в mcp/, и проверяет, что в
-# них попали нативные библиотеки — иначе `/api/voice` молча отвечает 503.
+# них попала нативная SQLite (libe_sqlite3). Слух (sherpa-onnx) в ядре больше не живёт:
+# он ставится модулем `un` (T149), поэтому публикация ядра нативных ASR-библиотек не ждёт.
 #
 # Отличия от `.ps1`, которые важны на сервере:
 #   * self-contained по умолчанию — прод на 26.04 собран так, и deploy-code.sh
@@ -20,12 +21,11 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Использование: publish-linux.sh [--runtime RID] [--output DIR] [--no-speech]
+Использование: publish-linux.sh [--runtime RID] [--output DIR]
                                 [--framework-dependent] [--allow-any-output] [--help]
 
   --runtime RID           идентификатор рантайма (по умолчанию linux-x64)
   --output DIR            каталог артефакта (по умолчанию <репозиторий>/publish/<RID>)
-  --no-speech             собрать без sherpa-onnx: /api/voice будет отвечать 503
   --self-contained        положить рантайм .NET в артефакт (по умолчанию)
   --framework-dependent   не класть рантайм .NET в артефакт (нужен aspnetcore-runtime-10.0
                           на целевой машине; прод собран self-contained, поэтому deploy
@@ -58,7 +58,6 @@ need_value() {
 
 RUNTIME=linux-x64
 OUTPUT=""
-SPEECH=true
 SELF_CONTAINED=true
 ALLOW_ANY_OUTPUT=0
 
@@ -66,7 +65,6 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --runtime) [ $# -ge 2 ] || arg_error "у --runtime нет значения"; need_value "$2" "--runtime"; RUNTIME="$2"; shift 2 ;;
         --output) [ $# -ge 2 ] || arg_error "у --output нет значения"; need_value "$2" "--output"; OUTPUT="$2"; shift 2 ;;
-        --no-speech) SPEECH=false; shift ;;
         --self-contained) SELF_CONTAINED=true; shift ;;
         --framework-dependent) SELF_CONTAINED=false; shift ;;
         --allow-any-output) ALLOW_ANY_OUTPUT=1; shift ;;
@@ -153,7 +151,7 @@ interrupted() {
 }
 trap interrupted INT TERM HUP
 
-echo "Публикация $RUNTIME (sherpa=$SPEECH, self-contained=$SELF_CONTAINED) -> $OUTPUT_NORMALIZED"
+echo "Публикация $RUNTIME (self-contained=$SELF_CONTAINED) -> $OUTPUT_NORMALIZED"
 if [ "$SELF_CONTAINED" = false ]; then
     echo "ВНИМАНИЕ: framework-dependent артефакт; прод собран self-contained, deploy-code.sh его отклонит" >&2
 fi
@@ -162,7 +160,6 @@ fi
 # падает молча с «Ошибок: 0» и ненулевым кодом.
 dotnet publish "$API_PROJECT" \
     -c Release \
-    -p:KoukiEnableSherpa="$SPEECH" \
     -r "$RUNTIME" \
     --self-contained "$SELF_CONTAINED" \
     -m:1 -nodeReuse:false \
@@ -179,7 +176,6 @@ dotnet publish "$BOT_PROJECT" \
 echo "Публикация MCP -> $STAGE/mcp"
 dotnet publish "$MCP_PROJECT" \
     -c Release \
-    -p:KoukiEnableSherpa="$SPEECH" \
     -r "$RUNTIME" \
     --self-contained "$SELF_CONTAINED" \
     -m:1 -nodeReuse:false \
@@ -191,24 +187,6 @@ for name in Kouki.Kagedama.Api.dll appsettings.json wwwroot/app.js \
             mcp/Kouki.Kagedama.Mcp.dll mcp/appsettings.json; do
     [ -e "$STAGE/$name" ] || missing+=("$name")
 done
-
-if [ "$SPEECH" = true ]; then
-    # Если подключены и sherpa-onnx, и Microsoft.ML.OnnxRuntime, publish может положить
-    # libonnxruntime.so от Microsoft (без VERS_1.28.2, нужного libsherpa-onnx-c-api.so).
-    # Версия sherpa-onnx содержит и VERS_1.28.2, и OrtGetApiBase, совместима с обоими.
-    sherpa_ort=$(find ~/.nuget/packages/org.k2fsa.sherpa.onnx.runtime."$RUNTIME" -name libonnxruntime.so -print -quit 2>/dev/null || true)
-    if [ -n "$sherpa_ort" ] && [ -f "$sherpa_ort" ]; then
-        cp -f "$sherpa_ort" "$STAGE/libonnxruntime.so"
-        [ -d "$STAGE/mcp" ] && cp -f "$sherpa_ort" "$STAGE/mcp/libonnxruntime.so" || true
-    fi
-
-    for name in libonnxruntime.so libsherpa-onnx-c-api.so; do
-        # Нативки могут лежать в подкаталоге рантайма, поэтому ищем по всему артефакту.
-        if ! find "$STAGE" -type f -name "$name" -print -quit | grep -q .; then
-            missing+=("$name")
-        fi
-    done
-fi
 
 if ! find "$STAGE" -type f -name 'libe_sqlite3*' -print -quit | grep -q .; then
     missing+=('libe_sqlite3.so')

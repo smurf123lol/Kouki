@@ -12,7 +12,6 @@ using Kouki.PluginHost;
 using Kouki.Mugura.Dispatcher;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
-using Kouki.Un;
 using Kouki.Adapters.Console.DependencyInjection;
 using Kouki.Yasabi;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -38,23 +37,17 @@ builder.Logging.AddSimpleConsole(options =>
     options.TimestampFormat = "HH:mm:ss ";
 });
 
-// Пути приводятся к абсолютным до регистрации: иначе база, аудио и модель окажутся там,
+// Пути приводятся к абсолютным до регистрации: иначе база и аудио окажутся там,
 // где их никто не искал (относительный путь раньше разрешался от текущего каталога процесса).
 KoukiServerOptions serverOptions = new();
 builder.Configuration.GetSection(KoukiServerOptions.SectionName).Bind(serverOptions);
 
 string configuredDatabase = serverOptions.DatabasePath;
 string configuredAudio = serverOptions.AudioDirectory;
-string configuredModel = serverOptions.SpeechModelDirectory;
-
 serverOptions.DatabasePath = KoukiPaths.Resolve(
     serverOptions.DatabasePath, "kouki.sqlite", nameof(KoukiServerOptions.DatabasePath), serverOptions.RequireAbsolutePaths);
 serverOptions.AudioDirectory = KoukiPaths.Resolve(
     serverOptions.AudioDirectory, "audio", nameof(KoukiServerOptions.AudioDirectory), serverOptions.RequireAbsolutePaths);
-serverOptions.SpeechModelDirectory = KoukiPaths.Resolve(
-    serverOptions.SpeechModelDirectory, "models", nameof(KoukiServerOptions.SpeechModelDirectory), serverOptions.RequireAbsolutePaths);
-serverOptions.SpeechVoiceDirectory = KoukiPaths.Resolve(
-    serverOptions.SpeechVoiceDirectory, "models/tts", nameof(KoukiServerOptions.SpeechVoiceDirectory), serverOptions.RequireAbsolutePaths);
 serverOptions.IntentModelDirectory = KoukiPaths.Resolve(
     serverOptions.IntentModelDirectory, "models/intent", nameof(KoukiServerOptions.IntentModelDirectory), serverOptions.RequireAbsolutePaths);
 
@@ -191,26 +184,6 @@ builder.Services.AddSingleton<Kouki.Kagedama.Contracts.Modules.IHookProvider>(
 // Без отчёта гейта нет — это стенды тестов/чужой продукт; в хостах он обязателен.
 builder.Services.AddCommandGuards(modulesReport);
 
-// Голос: без пакета sherpa-onnx работает заглушка (503 на /api/voice),
-// с -p:KoukiEnableSherpa=true подключается настоящее распознавание.
-// Модели может не быть (свежая установка, чужой сервер): это повод работать
-// без распознавания, а не падать на старте — поэтому каталог проверяем до
-// регистрации распознавателя. Решение вынесено в SpeechRegistration, чтобы
-// четыре ветки регистрации проверялись тестами, а не только руками (T108).
-SpeechRegistration.Result speech = SpeechRegistration.AddSpeech(
-    builder.Services,
-    new SpeechRegistration.SpeechSettings(
-        serverOptions.SpeechModelDirectory,
-        serverOptions.SpeechLanguage,
-        serverOptions.SpeechVoiceDirectory,
-        serverOptions.SpeechVoice,
-        serverOptions.SpeechMaxLoadedVoices));
-string? speechFallbackReason = speech.SpeechFallbackReason;
-string? voiceFallbackReason = speech.VoiceFallbackReason;
-
-// Голос: распознавание приходит из Kouki.Un (пока заглушка), склейка — VoiceIntakeService.
-// Хранилище аудио и сам приём регистрирует модуль вопросов (AddQuestions с опциями выше).
-
 // Срок хранения аудио — настройка (Kouki:AudioRetentionDays, по умолчанию 30 дней).
 
 WebApplication app = builder.Build();
@@ -219,16 +192,13 @@ KoukiServerOptions options = app.Services.GetRequiredService<IOptions<KoukiServe
 string initializedDatabase = KoukiHosting.InitializeKouki(app.Services, "server");
 app.Logger.LogInformation("Kouki: база данных {Path}", initializedDatabase);
 app.Logger.LogInformation(
-    "Kouki: аудио {Audio}, модель {Model}, язык {Language}, порог {Threshold}",
+    "Kouki: аудио {Audio}, порог {Threshold}",
     options.AudioDirectory,
-    options.SpeechModelDirectory,
-    options.SpeechLanguage,
     options.ConfidenceThreshold);
 
 // Относительный путь в конфигурации — не ошибка, но на сервере это почти всегда сюрприз.
 LogResolvedPath(app.Logger, nameof(KoukiServerOptions.DatabasePath), configuredDatabase, options.DatabasePath);
 LogResolvedPath(app.Logger, nameof(KoukiServerOptions.AudioDirectory), configuredAudio, options.AudioDirectory);
-LogResolvedPath(app.Logger, nameof(KoukiServerOptions.SpeechModelDirectory), configuredModel, options.SpeechModelDirectory);
 
 // Жизненный цикл модулей (T146): старт после сборки провайдера и инициализации БД,
 // но до маппинга модульных эндпоинтов и MCP-инструментов. Упавший/зависший модуль
@@ -243,39 +213,6 @@ app.Logger.LogInformation(
     "Kouki: жизненный цикл запущен у {Count} модулей: {Modules}",
     lifecycleHost.StartedModuleIds.Count,
     string.Join(", ", lifecycleHost.StartedModuleIds));
-
-// Голос может не найтись и в сборке с sherpa: тогда /api/speech отвечает 503,
-// а станция и бот работают как раньше — текстом.
-if (app.Services.GetService<ISpeechSynthesizer>() is Kouki.Un.UnavailableSpeechSynthesizer)
-{
-    app.Logger.LogWarning(
-        "Kouki: озвучивание ответов выключено — {Reason}. /api/speech будет отвечать 503.",
-        voiceFallbackReason ?? "сборка без пакета sherpa-onnx");
-}
-
-// Ловушка, на которую уже наступали: обычная сборка (без -p:KoukiEnableSherpa=true)
-// перезаписывает assets и тихо оставляет заглушку — станция получает 503 и сообщает
-// «распознавание не подключено». Предупреждаем сразу, в момент старта.
-if (app.Services.GetService<ISpeechTranscriber>() is Kouki.Un.UnavailableSpeechTranscriber)
-{
-    if (speechFallbackReason is not null)
-    {
-        app.Logger.LogWarning(
-            "Kouki: распознавание речи выключено — {Reason}. /api/voice будет отвечать 503. " +
-            "Скопируйте каталог модели (tokens.txt, *encoder*.onnx, *decoder*.onnx) " +
-            "в {Model} или задайте другой Kouki:SpeechModelDirectory.",
-            speechFallbackReason,
-            options.SpeechModelDirectory);
-    }
-    else
-    {
-        app.Logger.LogWarning(
-            "Kouki: распознавание речи не подключено — сервер собран без -p:KoukiEnableSherpa=true. " +
-            "/api/voice будет отвечать 503. Пересборка: dotnet restore Kouki.Kagedama.Api\\Kouki.Kagedama.Api.csproj " +
-            "-p:KoukiEnableSherpa=true && dotnet build Kouki.Kagedama.Api\\Kouki.Kagedama.Api.csproj " +
-            "-p:KoukiEnableSherpa=true --no-restore (или tools/run-server.ps1).");
-    }
-}
 
 // Защита выключена только явно: «забыли токен» — это не разрешение пускать всех.
 if (string.IsNullOrWhiteSpace(options.Token) && !options.AllowAnonymous)

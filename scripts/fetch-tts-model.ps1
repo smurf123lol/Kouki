@@ -39,7 +39,5 @@ Remove-Item $tarball -Force
 $modelDirectory = Join-Path $Target $archive
 Write-Host ''
 Write-Host "Done. Model directory: $modelDirectory"
-Write-Host 'Build the lab with speech enabled:'
-Write-Host '    dotnet build tools\Kouki.SpeechLab -p:KoukiEnableSherpa=true'
-Write-Host 'and run a round trip:'
-Write-Host '    dotnet tools\Kouki.SpeechLab\bin\Debug\net10.0\Kouki.SpeechLab.dll roundtrip "Запиши задачу купить хлеб"'
+Write-Host 'The voice model is used by the `un` module (Kouki__Speech__VoiceDirectory).'
+Write-Host 'SpeechLab now lives in modules\kouki-module-un\tools\Kouki.SpeechLab.'

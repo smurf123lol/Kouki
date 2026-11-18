@@ -52,7 +52,7 @@ public sealed record TranscriptionResult(string Text, double? Confidence, IReadO
 
 /// <summary>
 /// Слух: превращает аудио в текст (муси Ун). Абстракция живёт здесь,
-/// реализация — в <c>Kouki.Un</c>, как <see cref="IFileSystem"/> и её адаптеры.
+/// реализация — в модуле <c>un</c>, как <see cref="IFileSystem"/> и её адаптеры.
 /// </summary>
 public interface ISpeechTranscriber
 {
