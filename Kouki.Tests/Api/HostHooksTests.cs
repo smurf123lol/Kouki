@@ -12,6 +12,15 @@ namespace Kouki.Tests.Api;
 /// </summary>
 public sealed class HostHooksTests
 {
+    private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
+    {
+        public DateTimeOffset Now { get; private set; } = start;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+
+        public void Advance(TimeSpan delta) => Now += delta;
+    }
+
     private static HookRegistry Build(ModulesReport report, TimeProvider? time = null)
         => new(
             report,
@@ -72,6 +81,42 @@ public sealed class HostHooksTests
         var modules = envelope.Data["modules"]!.AsArray();
         Assert.Equal("failed", modules[1]!["status"]!.GetValue<string>());
         Assert.Equal("duplicate_command:x", modules[1]!["error"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Modules_info_reports_lifecycle_and_seq_follows_it()
+    {
+        var report = new ModulesReport(new[]
+        {
+            new ModuleInfo("fake-a", new Version(1, 0, 0), ModuleLoadStatus.Loaded, null, null, null, null),
+        });
+        var clock = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        var registry = Build(report, clock);
+
+        HookEnvelope before = await registry.ReadAsync(
+            HostHooks.ModulesInfo,
+            HookCallers.Host,
+            new HookQuery(),
+            CancellationToken.None);
+
+        Assert.Equal("pending", before.Data["modules"]![0]!["lifecycle"]!.GetValue<string>());
+
+        report.SetLifecycle("fake-a", ModuleLifecycleState.Running);
+        // Хук кэшируется на ttlMs: без прокрутки часов повторное чтение вернуло бы
+        // тот же снимок (это штатное поведение ETag-канала).
+        clock.Advance(TimeSpan.FromSeconds(6));
+
+        HookEnvelope after = await registry.ReadAsync(
+            HostHooks.ModulesInfo,
+            HookCallers.Host,
+            new HookQuery(),
+            CancellationToken.None);
+
+        Assert.Equal("running", after.Data["modules"]![0]!["lifecycle"]!.GetValue<string>());
+
+        // Состояние lifecycle — часть снимка: переход pending→running обязан
+        // сменить seq, иначе ETag/304 отдаст клиенту старое состояние (T146 П2).
+        Assert.NotEqual(before.Seq, after.Seq);
     }
 
     [Fact]

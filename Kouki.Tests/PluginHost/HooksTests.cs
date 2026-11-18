@@ -285,6 +285,31 @@ public sealed class HooksTests : PluginHostTestBase
     }
 
     [Fact]
+    public async Task Hook_of_failed_module_is_unavailable_but_still_listed()
+    {
+        string root = CreateModulesRoot();
+        StageHookModule(root, provide: new[] { ModuleStateHook, ModuleFeedHook }, read: Array.Empty<string>());
+        ServiceCollection services = new();
+        ModulesReport report = LoadModules(services, root);
+
+        Assert.Equal(2, report.Hooks.Count);
+
+        // Жизненный цикл/старт упал уже после загрузки: модуль остаётся владельцем
+        // хуков, дескрипторы видны, но чтение отвечает hook_unavailable (T146 П2).
+        report.MarkFailed("hookmod", "lifecycle_start: FixtureLifecycle: модуль не поднялся");
+
+        HookRegistry registry = new(report, Array.Empty<IHookProvider>());
+        Assert.Equal(2, registry.Descriptors.Count);
+
+        HookException exception = await Assert.ThrowsAsync<HookException>(() => registry
+            .ReadAsync(ModuleStateHook, HookCallers.Host, new HookQuery(), CancellationToken.None)
+            .AsTask());
+
+        Assert.Equal(HookErrorCodes.Unavailable, exception.Code);
+        Assert.Contains("failed", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Loader_registers_reader_for_read_capable_module()
     {
         string root = CreateModulesRoot();

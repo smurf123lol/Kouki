@@ -81,6 +81,17 @@ public sealed class CommandAccessGuard : ICommandCallGuard
         // а не межмодульная граница.
         string owner = string.IsNullOrWhiteSpace(ownerModuleId) ? _owners.OwnerOf(entry.HandlerType) : ownerModuleId;
 
+        // Failed-модуль остаётся владельцем своих сборок (AssemblyOwners не фильтрует
+        // по статусу), но его команды не исполняются никем: иначе упавший на старте
+        // модуль продолжал бы отвечать через /api/command и общий реестр.
+        ModuleInfo? ownerInfo = _report.Find(owner);
+        if (ownerInfo is { Status: ModuleLoadStatus.Failed })
+        {
+            reason = $"Команда '{entry.Name}' недоступна: модуль '{owner}' в состоянии failed " +
+                     $"({ownerInfo.Error}).";
+            return false;
+        }
+
         if (string.Equals(callerModuleId, CommandCallScope.DefaultCaller, StringComparison.Ordinal)
             || string.Equals(callerModuleId, owner, StringComparison.Ordinal))
         {

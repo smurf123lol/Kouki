@@ -19,4 +19,12 @@ public sealed record ModuleInfo(
     string? Error,
     IKoukiModule? Module,
     string? EntryAssemblyPath,
-    CommandSurfaces? Surfaces);
+    CommandSurfaces? Surfaces)
+{
+    /// <summary>
+    /// Состояние жизненного цикла модуля (T146). Смена состояния — только через
+    /// <see cref="ModulesReport.SetLifecycle"/> и <see cref="ModulesReport.MarkFailed"/>:
+    /// отчёт остаётся живым и виден health/хукам.
+    /// </summary>
+    public ModuleLifecycleState Lifecycle { get; init; } = ModuleLifecycleState.Pending;
+}

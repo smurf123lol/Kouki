@@ -1,5 +1,7 @@
+using Kouki.Kagedama.Api;
 using Kouki.Kagedama.Contracts.Modules;
 using Kouki.PluginHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -33,10 +35,16 @@ public sealed class ModuleLifecycleTests : PluginHostTestBase
         Assert.Equal(["lifecycle-a", "lifecycle-b"], host.StartedModuleIds);
         Assert.Equal(["A.start", "B.start"], ReadLifecycleLog(logPath));
         Assert.DoesNotContain(report.Modules, module => module.Status == ModuleLoadStatus.Failed);
+        Assert.Equal(ModuleLifecycleState.Running, report.LifecycleOf("lifecycle-a"));
+        Assert.Equal(ModuleLifecycleState.Running, report.LifecycleOf("lifecycle-b"));
 
         await host.StopAllAsync();
 
         Assert.Equal(["A.start", "B.start", "B.stop", "A.stop"], ReadLifecycleLog(logPath));
+        Assert.Empty(host.StartedModuleIds);
+        Environment.SetEnvironmentVariable("KOUKI_TEST_LIFECYCLE_LOG", null);
+        Assert.Equal(ModuleLifecycleState.Stopped, report.LifecycleOf("lifecycle-a"));
+        Assert.Equal(ModuleLifecycleState.Stopped, report.LifecycleOf("lifecycle-b"));
     }
 
     [Fact]
@@ -75,8 +83,10 @@ public sealed class ModuleLifecycleTests : PluginHostTestBase
         Assert.NotNull(neighbor);
         Assert.Equal(ModuleLoadStatus.Loaded, neighbor.Status);
         Assert.NotNull(neighbor.Module);
+        Assert.Equal(ModuleLifecycleState.Failed, failed.Lifecycle);
+        Assert.Equal(ModuleLifecycleState.Running, neighbor.Lifecycle);
 
-        Assert.Empty(host.StartedModuleIds);
+        Assert.Equal(["lifecycle-neighbor"], host.StartedModuleIds);
         Assert.True(report.HasFailures);
         Assert.DoesNotContain(report.LoadedModules, module => module.Id == "lifecycle-throw");
     }
@@ -104,6 +114,7 @@ public sealed class ModuleLifecycleTests : PluginHostTestBase
         Assert.NotNull(failed.Error);
         Assert.StartsWith("lifecycle_start:", failed.Error, StringComparison.Ordinal);
         Assert.Contains("таймаут", failed.Error, StringComparison.Ordinal);
+        Assert.Equal(ModuleLifecycleState.Failed, failed.Lifecycle);
         Assert.Empty(host.StartedModuleIds);
     }
 
@@ -126,6 +137,7 @@ public sealed class ModuleLifecycleTests : PluginHostTestBase
         ModuleInfo? failed = report.Find("hosted-forbidden");
         Assert.NotNull(failed);
         Assert.Equal(ModuleLoadStatus.Failed, failed.Status);
+        Assert.Equal(ModuleLifecycleState.Failed, failed.Lifecycle);
         Assert.Equal("hosted_service_forbidden: используйте IModuleLifecycle", failed.Error);
         Assert.Empty(provider.GetServices<IHostedService>());
     }
@@ -147,8 +159,12 @@ public sealed class ModuleLifecycleTests : PluginHostTestBase
 
         await host.StartAllAsync();
 
-        Assert.Empty(host.StartedModuleIds);
-        Assert.Equal(ModuleLoadStatus.Loaded, report.Find("lifecycle-neighbor")!.Status);
+        // Модуль без IModuleLifecycle по контракту сразу считается работающим:
+        // он попадает в StartedModuleIds и получает состояние Running.
+        Assert.Equal(["lifecycle-neighbor"], host.StartedModuleIds);
+        ModuleInfo neighbor = report.Find("lifecycle-neighbor")!;
+        Assert.Equal(ModuleLoadStatus.Loaded, neighbor.Status);
+        Assert.Equal(ModuleLifecycleState.Running, neighbor.Lifecycle);
         Assert.False(report.HasFailures);
     }
 
@@ -165,6 +181,23 @@ public sealed class ModuleLifecycleTests : PluginHostTestBase
 
         Assert.Empty(host.StartedModuleIds);
         Assert.Equal(ModuleLifecycleHost.DefaultTimeout, host.Timeout);
+    }
+
+    [Fact]
+    public void Lifecycle_timeout_comes_from_configuration()
+    {
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [$"{KoukiServerOptions.SectionName}:ModulesLifecycleTimeoutSeconds"] = "7",
+            })
+            .Build();
+
+        KoukiServerOptions options =
+            configuration.GetSection(KoukiServerOptions.SectionName).Get<KoukiServerOptions>()!;
+
+        Assert.Equal(7, options.ModulesLifecycleTimeoutSeconds);
+        Assert.Equal(30, new PluginLoaderOptions().LifecycleTimeoutSeconds);
     }
 
     private string StageLifecyclePair(out string logPath)

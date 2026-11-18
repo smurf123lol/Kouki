@@ -144,6 +144,7 @@ PluginLoader pluginLoader = new(new PluginLoaderOptions
 {
     ModulesPath = modulesPath,
     EnabledModules = enabledModules,
+    LifecycleTimeoutSeconds = serverOptions.ModulesLifecycleTimeoutSeconds,
 });
 ModulesReport modulesReport = pluginLoader.Load();
 
@@ -236,6 +237,20 @@ LogResolvedPath(app.Logger, nameof(KoukiServerOptions.AudioDirectory), configure
 LogResolvedPath(app.Logger, nameof(KoukiServerOptions.TelemetryDirectory), configuredTelemetry, options.TelemetryDirectory);
 LogResolvedPath(app.Logger, nameof(KoukiServerOptions.SpeechModelDirectory), configuredModel, options.SpeechModelDirectory);
 
+// Жизненный цикл модулей (T146): старт после сборки провайдера и инициализации БД,
+// но до маппинга модульных эндпоинтов и MCP-инструментов. Упавший/зависший модуль
+// уходит в failed (причина в health.modules) и в публикацию не попадает.
+ModuleLifecycleHost lifecycleHost = new(
+    modulesReport,
+    app.Services,
+    TimeSpan.FromSeconds(serverOptions.ModulesLifecycleTimeoutSeconds),
+    app.Services.GetService<ILogger<ModuleLifecycleHost>>());
+await lifecycleHost.StartAllAsync(app.Lifetime.ApplicationStopping);
+app.Logger.LogInformation(
+    "Kouki: жизненный цикл запущен у {Count} модулей: {Modules}",
+    lifecycleHost.StartedModuleIds.Count,
+    string.Join(", ", lifecycleHost.StartedModuleIds));
+
 // Голос может не найтись и в сборке с sherpa: тогда /api/speech отвечает 503,
 // а станция и бот работают как раньше — текстом.
 if (app.Services.GetService<ISpeechSynthesizer>() is Kouki.Un.UnavailableSpeechSynthesizer)
@@ -310,6 +325,10 @@ app.MapKoukiApi();
 WebModuleEndpoints.MapAll(app, modulesReport, app.Logger);
 
 app.Run();
+
+// Остановка — в обратном порядке старта. Токен хоста к этому моменту уже отменён,
+// поэтому StopAllAsync гасит с независимым токеном и таймаутом на шаг (N4).
+await lifecycleHost.StopAllAsync();
 
 static void LogResolvedPath(ILogger logger, string setting, string configured, string resolved)
 {
