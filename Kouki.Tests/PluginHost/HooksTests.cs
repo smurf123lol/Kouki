@@ -347,6 +347,49 @@ public sealed class HooksTests : PluginHostTestBase
     }
 
     [Fact]
+    public async Task Throwing_provider_does_not_break_other_hooks()
+    {
+        // T157: 19.11.2026 модуль obsidian падал в конструкторе провайдера
+        // (SQLite Error 14: unable to open database file), и 500 отвечали ВСЕ хуки,
+        // включая хуки ядра и живых модулей. Реестр обязан пережить одного упавшего.
+        string root = CreateModulesRoot();
+        StageHookModule(root, provide: new[] { ModuleStateHook, ModuleFeedHook }, read: Array.Empty<string>());
+
+        ServiceCollection services = new();
+        ModulesReport report = LoadModules(services, root);
+        services.AddSingleton<IHookProvider, ThrowingProvider>();
+        services.AddHookRegistry(report, hostHooks: new[]
+        {
+            new HookDescriptor(
+                ThrowingProvider.Hook,
+                "broken",
+                Version: 1,
+                HookMode.Snapshot,
+                TtlMs: 0,
+                HookAuth.Host,
+                new[] { HookCallers.Host }),
+        });
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        IHookRegistry registry = provider.GetRequiredKeyedService<IHookRegistry>(HookCallers.Host);
+
+        // Дескриптор упавшего владельца остаётся в списке: клиент видит хук и его 503.
+        Assert.Contains(registry.Descriptors, descriptor => descriptor.Name == ThrowingProvider.Hook);
+
+        // Живой модуль продолжает отдавать данные.
+        HookEnvelope envelope = await registry.ReadAsync(
+            ModuleStateHook, HookCallers.Host, new HookQuery(), CancellationToken.None);
+        Assert.Equal(ModuleStateHook, envelope.Hook);
+
+        HookException failure = await Assert.ThrowsAsync<HookException>(() => registry
+            .ReadAsync(ThrowingProvider.Hook, HookCallers.Host, new HookQuery(), CancellationToken.None)
+            .AsTask());
+
+        Assert.Equal(HookErrorCodes.Unavailable, failure.Code);
+        Assert.Contains("провайдер не создался", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Hooks_endpoint_lists_descriptors_without_data()
     {
         (WebApplication app, HttpClient client) = await StartHookHostAsync(NewRegistry(out _));
@@ -660,10 +703,29 @@ public sealed class HooksTests : PluginHostTestBase
         }
     }
 
+    /// <summary>
+    /// Провайдер, падающий в конструкторе (T157): так ведёт себя модуль, который не смог
+    /// открыть свою БД при регистрации сервисов.
+    /// </summary>
+    private sealed class ThrowingProvider : IHookProvider
+    {
+        public const string Hook = "broken.state";
+
+        public ThrowingProvider()
+        {
+            throw new InvalidOperationException(
+                "SQLite Error 14: 'unable to open database file'.");
+        }
+
+        public string HookName => Hook;
+
+        public ValueTask<HookEnvelope> ReadAsync(HookQuery query, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Провайдер не создался.");
+    }
+
     /// <summary>Провайдер-счётчик: тесты кэша видят, сколько раз его позвали.</summary>
     private sealed class CountingProvider : IHookProvider
-    {
-        private readonly HookMode _mode;
+    {        private readonly HookMode _mode;
         private readonly int _ttlMs;
 
         public CountingProvider(string hookName, HookMode mode, int ttlMs)

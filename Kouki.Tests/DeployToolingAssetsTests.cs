@@ -1229,6 +1229,7 @@ public sealed class DeployToolingAssetsTests
         [ -n "$out" ] || exit 3
         mkdir -p "$out/wwwroot" "$out/bot" "$out/mcp"
         printf x > "$out/Kouki.Kagedama.Api.dll"
+        printf x > "$out/Kouki.PluginHost.dll"
         printf '{}' > "$out/appsettings.json"
         printf x > "$out/wwwroot/app.js"
         printf x > "$out/bot/Kouki.Kagedama.Bot.dll"
