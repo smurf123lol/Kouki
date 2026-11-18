@@ -181,8 +181,11 @@ dotnet publish "$MCP_PROJECT" \
     -m:1 -nodeReuse:false \
     -o "$STAGE/mcp" || die "dotnet publish MCP завершился с кодом $?"
 
+# С T142 (модули отдельными репозиториями) веб-оболочка дашборда — wwwroot/app.js —
+# собирается в модуле kouki-module-dashboard и в артефакт ядра не входит. Проверяем то,
+# что ядро действительно публикует: хост, плагин-хост (загрузчик модулей), бот и MCP.
 missing=()
-for name in Kouki.Kagedama.Api.dll appsettings.json wwwroot/app.js \
+for name in Kouki.Kagedama.Api.dll appsettings.json Kouki.PluginHost.dll \
             bot/Kouki.Kagedama.Bot.dll bot/appsettings.json \
             mcp/Kouki.Kagedama.Mcp.dll mcp/appsettings.json; do
     [ -e "$STAGE/$name" ] || missing+=("$name")
