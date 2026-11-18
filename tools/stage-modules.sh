@@ -10,7 +10,7 @@
 # можно было отдать хосту через `Kouki:ModulesPath` или `deploy-module.sh`.
 #
 # Общие сборки ядра (Kouki.Shimi, Kouki.Mugura, Kouki.Kagedama.Contracts,
-# Kouki.PluginHost, Kouki.Yasabi, Kouki.Un, Kouki.Kagedama.Transport, а также
+# Kouki.PluginHost, Kouki.Yasabi, Kouki.Kagedama.Transport, а также
 # System.*/Microsoft.Extensions.*/Microsoft.AspNetCore.*) в stage модуля НЕ кладутся:
 # PluginLoader берёт их из основного AssemblyLoadContext (см. SharedAssemblyPolicy).
 # Приватная копия даёт «Failure to infer one or more parameters» на эндпоинтах модуля.
@@ -77,7 +77,6 @@ SHARED_NAMES=(
     "Kouki.Kagedama.Contracts"
     "Kouki.PluginHost"
     "Kouki.Yasabi"
-    "Kouki.Un"
     "Kouki.Kagedama.Transport"
 )
 SHARED_PREFIXES=("System." "Microsoft.Extensions." "Microsoft.AspNetCore.")
@@ -205,5 +204,5 @@ if [[ ${#skipped[@]} -gt 0 ]]; then
     done
 fi
 echo "stage-modules: stage: $STAGE"
-echo "stage-modules: общие сборки ядра (Shimi/Mugura/Contracts/PluginHost/Yasabi/Un/Kagedama.Transport) в stage не копировались — их берёт основной AssemblyLoadContext."
+echo "stage-modules: общие сборки ядра (Shimi/Mugura/Contracts/PluginHost/Yasabi/Kagedama.Transport) в stage не копировались — их берёт основной AssemblyLoadContext."
 echo "stage-modules: всего $(($(date +%s) - stage_started))s"

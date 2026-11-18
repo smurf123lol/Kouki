@@ -112,36 +112,9 @@ public sealed class KoukiServerOptions
     public int MaxVoiceSeconds { get; set; } = 30;
 
     /// <summary>
-    /// Каталог с моделью sherpa-onnx. Используется только в сборке
-    /// с <c>-p:KoukiEnableSherpa=true</c>.
-    /// </summary>
-    public string SpeechModelDirectory { get; set; } = "models";
-
-    /// <summary>
-    /// Язык распознавания. По умолчанию русский; пустая строка — автоопределение.
-    /// </summary>
-    public string SpeechLanguage { get; set; } = "ru";
-
-    /// <summary>
     /// Каталог с моделью классификации интентов RuBERT (rubert-tiny2-intents.onnx, vocab.txt).
     /// </summary>
     public string IntentModelDirectory { get; set; } = "models/intent";
-
-    /// <summary>
-    /// Каталог голоса для озвучивания ответов (<c>*.onnx</c>, <c>tokens.txt</c>);
-    /// пустая строка — озвучивание выключено, <c>/api/speech</c> отвечает 503.
-    /// </summary>
-    public string SpeechVoiceDirectory { get; set; } = "models/tts";
-
-    /// <summary>
-    /// Голос по умолчанию для озвучивания ответов (подкаталог в <see cref="SpeechVoiceDirectory"/>).
-    /// </summary>
-    public string SpeechVoice { get; set; } = "ru_RU-dmitri-medium";
-
-    /// <summary>
-    /// Максимальное число загруженных в память моделей голосов (LRU).
-    /// </summary>
-    public int SpeechMaxLoadedVoices { get; set; } = 2;
 
     /// <summary>
     /// Включить журнал обращений к API (/api/voice, /api/classify) и сбор телеметрии.

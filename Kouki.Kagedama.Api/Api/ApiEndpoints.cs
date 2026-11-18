@@ -11,7 +11,6 @@ using Kouki.Kagedama.Transport;
 using Kouki.Mugura.Registry;
 using Kouki.PluginHost;
 using Kouki.Shimi.Context;
-using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Yasabi;
 using Microsoft.Extensions.Options;
 using MuguraRouter = Kouki.Mugura.Dispatcher.IRouter;
@@ -19,7 +18,7 @@ using MuguraRouter = Kouki.Mugura.Dispatcher.IRouter;
 namespace Kouki.Kagedama.Api.Api;
 
 /// <summary>
-/// HTTP-эндпоинты ядра: health, generic-команда, окружение, медиа и прошивка.
+/// HTTP-эндпоинты ядра: health, generic-команда, окружение и прошивка.
 /// Доменные эндпоинты (задачи, напоминания, вопросы, журнал, дашборд) отдают модули
 /// через <c>IKoukiWebModule.MapEndpoints</c>.
 /// </summary>
@@ -57,8 +56,6 @@ public static class ApiEndpoints
         // не упирался в 429, когда кто-то другой выедает квоту.
         RouteGroupBuilder api = endpoints.MapGroup(string.Empty).RequireRateLimiting("api");
 
-        api.MapPost("/api/transcribe", transcribeHandler);
-    api.MapPost("/api/speech", speechHandler).RequireRateLimiting("api");
         api.MapGet("/api/classifiers", (IClassifierCatalog catalog) => Results.Ok(new { classifiers = catalog.Names }));
         api.MapGet("/api/context", contextHandler);
         api.MapGet("/api/firmware", firmwareInfoHandler);
@@ -69,8 +66,6 @@ public static class ApiEndpoints
 
         return endpoints;
     }
-
-    private sealed record ReadWavResult(IResult? Error, string? ErrorMessage, int? StatusCode, byte[] Bytes, WavAudio? Audio);
 
     /// <summary>
     /// Исполняет команду с поверхностью <see cref="CommandSurfaces.Api"/> через один
@@ -146,113 +141,6 @@ public static class ApiEndpoints
         });
     }
 
-    /// <summary>
-    /// Только распознавание: WAV на входе, текст на выходе. Без маршрутизации и задач —
-    /// чтобы проверять качество ASR отдельно от понимания фразы.
-    /// </summary>
-    /// <summary>
-    /// Озвучивает текст: станция и бот забирают WAV 16 кГц моно и играют его.
-    /// </summary>
-    /// <param name="request">Текст для синтеза.</param>
-    /// <param name="synthesizer">Голос (заглушка, если сборка без sherpa).</param>
-    /// <param name="loggerFactory">Фабрика логгеров.</param>
-    /// <param name="cancellationToken">Токен отмены.</param>
-    private static async Task<IResult> speechHandler(
-        SpeechRequest? request,
-        ISpeechSynthesizer synthesizer,
-        ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken)
-    {
-        if (request is null || string.IsNullOrWhiteSpace(request.Text))
-        {
-            return Results.BadRequest(new { error = "Поле 'text' обязательно." });
-        }
-
-        if (request.Voice is not null)
-        {
-            if (string.IsNullOrWhiteSpace(request.Voice))
-            {
-                return Results.BadRequest(new { error = "Поле 'voice' пустое: нечего выбирать." });
-            }
-
-            if (!Kouki.Un.SpeechVoiceResolver.TryValidateVoiceName(request.Voice, out string? voiceError))
-            {
-                return Results.BadRequest(new { error = voiceError });
-            }
-        }
-
-        if (!synthesizer.IsConfigured)
-        {
-            return Results.Json(
-                new { error = synthesizer.UnavailableReason ?? "Озвучивание не подключено." },
-                statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-
-        try
-        {
-            SpeechSynthesisResult result = await synthesizer
-                .SynthesizeAsync(request.Text, request.Voice, cancellationToken)
-                .ConfigureAwait(false);
-
-            return Results.File(result.Wav, "audio/wav", "speech.wav");
-        }
-        catch (ArgumentException ex)
-        {
-            loggerFactory.CreateLogger("Kouki.Kagedama.Api").LogWarning("Ошибка выбора голоса для синтеза: {Error}", ex.Message);
-            return Results.BadRequest(new { error = ex.Message });
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return Results.Json(
-                new { error = $"Не удалось озвучить: {ex.Message}" },
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
-    }
-
-    private static async Task<IResult> transcribeHandler(
-        HttpRequest request,
-        ISpeechTranscriber transcriber,
-        IModuleHostSettings settings,
-        CancellationToken cancellationToken)
-    {
-
-        if (transcriber is Kouki.Un.UnavailableSpeechTranscriber)
-        {
-            return Results.Json(
-                new { error = Kouki.Un.UnavailableSpeechTranscriber.Reason },
-                statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-
-        ReadWavResult wav = await ReadWavAsync(request, settings, cancellationToken);
-
-        if (wav.Error is not null)
-        {
-            return wav.Error;
-        }
-
-        byte[] bytes = wav.Bytes;
-        WavAudio audio = wav.Audio!;
-
-        TranscriptionResult transcription = await transcriber.TranscribeAsync(
-            new MemoryStream(bytes, writable: false),
-            new AudioFormat(audio.SampleRate, audio.Channels, AudioEncoding.Wav),
-            cancellationToken);
-
-        if (string.IsNullOrWhiteSpace(transcription.Text))
-        {
-            return Results.Json(
-                new { error = "Речь не распознана.", durationSec = audio.Duration.TotalSeconds },
-                statusCode: StatusCodes.Status422UnprocessableEntity);
-        }
-
-        return Results.Ok(new
-        {
-            transcript = transcription.Text,
-            confidence = transcription.Confidence,
-            durationSec = audio.Duration.TotalSeconds,
-        });
-    }
-
     private static IResult firmwareInfoHandler(
         string? current,
         KoukiServerOptions options)
@@ -288,66 +176,5 @@ public static class ApiEndpoints
         httpContext.Response.Headers.ETag = $"\"{sha256}\"";
         httpContext.Response.Headers.CacheControl = "no-store";
         return Results.File(stream, "application/octet-stream", enableRangeProcessing: false);
-    }
-
-    /// <summary>
-    /// Читает WAV из тела запроса с теми же ограничениями, что и голосовой приём.
-    /// Ошибка возвращается готовым результатом, чтобы вызывающий не дублировал проверки.
-    /// </summary>
-    private static async Task<ReadWavResult> ReadWavAsync(
-        HttpRequest request,
-        IModuleHostSettings settings,
-        CancellationToken cancellationToken)
-    {
-        if (request.ContentLength is long declared && declared > settings.MaxVoiceBytes)
-        {
-            string msg = $"Запись больше {settings.MaxVoiceBytes} байт.";
-            return new ReadWavResult(Results.Json(
-                new { error = msg },
-                statusCode: StatusCodes.Status413PayloadTooLarge), msg, StatusCodes.Status413PayloadTooLarge, [], null);
-        }
-
-        using var buffer = new MemoryStream();
-        byte[] chunk = new byte[81920];
-        int read;
-
-        while ((read = await request.Body.ReadAsync(chunk, cancellationToken)) > 0)
-        {
-            if (buffer.Length + read > settings.MaxVoiceBytes)
-            {
-                string msg = $"Запись больше {settings.MaxVoiceBytes} байт.";
-                return new ReadWavResult(Results.Json(
-                    new { error = msg },
-                    statusCode: StatusCodes.Status413PayloadTooLarge), msg, StatusCodes.Status413PayloadTooLarge, [], null);
-            }
-
-            buffer.Write(chunk, 0, read);
-        }
-
-        byte[] bytes = buffer.ToArray();
-
-        if (bytes.Length == 0)
-        {
-            string msg = "Пустое тело запроса: ожидался WAV.";
-            return new ReadWavResult(Results.BadRequest(new { error = msg }), msg, StatusCodes.Status400BadRequest, [], null);
-        }
-
-        if (!WavReader.TryParse(bytes, out WavAudio? audio, out string? wavError) || audio is null)
-        {
-            string msg = wavError ?? "Ошибка формата WAV.";
-            return new ReadWavResult(Results.Json(
-                new { error = msg },
-                statusCode: StatusCodes.Status415UnsupportedMediaType), msg, StatusCodes.Status415UnsupportedMediaType, bytes, null);
-        }
-
-        if (audio.Duration > TimeSpan.FromSeconds(settings.MaxVoiceSeconds))
-        {
-            string msg = $"Запись длиннее {settings.MaxVoiceSeconds} с.";
-            return new ReadWavResult(Results.Json(
-                new { error = msg },
-                statusCode: StatusCodes.Status413PayloadTooLarge), msg, StatusCodes.Status413PayloadTooLarge, bytes, audio);
-        }
-
-        return new ReadWavResult(null, null, null, bytes, audio);
     }
 }

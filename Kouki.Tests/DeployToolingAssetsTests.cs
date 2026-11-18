@@ -30,9 +30,10 @@ public sealed class DeployToolingAssetsTests
         Assert.Contains("Kouki.Kagedama.Api/Kouki.Kagedama.Api.csproj", script, StringComparison.Ordinal);
         Assert.Contains("Kouki.Kagedama.Bot/Kouki.Kagedama.Bot.csproj", script, StringComparison.Ordinal);
         Assert.Contains("Kouki.Kagedama.Mcp/Kouki.Kagedama.Mcp.csproj", script, StringComparison.Ordinal);
-        Assert.Contains("KoukiEnableSherpa", script, StringComparison.Ordinal);
-        Assert.Contains("libsherpa-onnx-c-api.so", script, StringComparison.Ordinal);
-        Assert.Contains("libonnxruntime.so", script, StringComparison.Ordinal);
+        // T149: слух уехал в модуль `un`, поэтому публикация ядра больше не включает
+        // sherpa-onnx и не ждёт его нативных библиотек — только SQLite.
+        Assert.DoesNotContain("KoukiEnableSherpa", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("--no-speech", script, StringComparison.Ordinal);
         Assert.Contains("libe_sqlite3", script, StringComparison.Ordinal);
         Assert.Contains("wwwroot/app.js", script, StringComparison.Ordinal);
     }
@@ -1234,8 +1235,6 @@ public sealed class DeployToolingAssetsTests
         printf '{}' > "$out/bot/appsettings.json"
         printf x > "$out/mcp/Kouki.Kagedama.Mcp.dll"
         printf '{}' > "$out/mcp/appsettings.json"
-        printf x > "$out/libonnxruntime.so"
-        printf x > "$out/libsherpa-onnx-c-api.so"
         printf x > "$out/libe_sqlite3.so"
         exit 0
         """;

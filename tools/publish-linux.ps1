@@ -1,20 +1,17 @@
 <#
 .SYNOPSIS
-Публикует сервер Kouki для Linux (framework-dependent, с нативными библиотеками).
+Публикует сервер Kouki для Linux (framework-dependent, с нативной SQLite).
 
 .DESCRIPTION
 Собирает Kouki.Kagedama.Api под указанный RID и проверяет, что в каталоге оказались
-нативные библиотеки, статика дашборда и конфигурация. Модели ASR/TTS в пакет
-не входят: они качаются скриптами и лежат отдельно (см. notes-updated\Сервер\Перенос на сервер.md).
+нативная SQLite, статика дашборда и конфигурация. Слух (sherpa-onnx) в ядре больше
+не живёт: он ставится модулем `un` (T149), модели — его каталог данных.
 
 .PARAMETER Runtime
 RID публикации. По умолчанию linux-x64.
 
 .PARAMETER Output
 Каталог результата. По умолчанию <корень репозитория>\publish\<RID>.
-
-.PARAMETER NoSpeech
-Собрать без sherpa-onnx (сервер без распознавания речи, /api/voice отвечает 503).
 
 .PARAMETER SelfContained
 Включить рантайм .NET в пакет (~80 МБ). Нужно, когда на сервере нет подходящего
@@ -30,7 +27,6 @@ RID публикации. По умолчанию linux-x64.
 param(
     [string]$Runtime = 'linux-x64',
     [string]$Output = '',
-    [switch]$NoSpeech,
     [switch]$SelfContained
 )
 
@@ -43,19 +39,17 @@ if ([string]::IsNullOrWhiteSpace($Output)) { $Output = Join-Path $root "publish\
 if (Test-Path $Output) { Remove-Item $Output -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $Output | Out-Null
 
-$speech = if ($NoSpeech) { 'false' } else { 'true' }
 $hosting = if ($SelfContained) { 'true' } else { 'false' }
 $publishArgs = @(
     'publish', $project,
     '-c', 'Release',
-    "-p:KoukiEnableSherpa=$speech",
     '-r', $Runtime,
     '--self-contained', $hosting,
     '-m:1', '-nodeReuse:false',
     '-o', $Output
 )
 
-Write-Host "Публикация $Runtime (sherpa=$speech, self-contained=$hosting) -> $Output" -ForegroundColor Cyan
+Write-Host "Публикация $Runtime (self-contained=$hosting) -> $Output" -ForegroundColor Cyan
 & dotnet @publishArgs
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish завершился с кодом $LASTEXITCODE" }
 
@@ -81,7 +75,6 @@ Write-Host "Публикация MCP -> $mcpOutput" -ForegroundColor Cyan
 $mcpArgs = @(
     'publish', (Join-Path $root 'Kouki.Kagedama.Mcp\Kouki.Kagedama.Mcp.csproj'),
     '-c', 'Release',
-    "-p:KoukiEnableSherpa=$speech",
     '-r', $Runtime,
     '--self-contained', $hosting,
     '-m:1', '-nodeReuse:false',
@@ -103,20 +96,6 @@ $required = @(
 $missing = @()
 foreach ($name in $required) {
     if (-not (Test-Path (Join-Path $Output $name))) { $missing += $name }
-}
-if (-not $NoSpeech) {
-    # При наличии и sherpa-onnx, и Microsoft.ML.OnnxRuntime гарантируем sherpa-версию libonnxruntime.so
-    $sherpaOrt = Get-ChildItem (Join-Path $env:USERPROFILE ".nuget\packages\org.k2fsa.sherpa.onnx.runtime.$Runtime") -Recurse -Filter 'libonnxruntime.so' -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($sherpaOrt) {
-        Copy-Item -Force $sherpaOrt.FullName (Join-Path $Output 'libonnxruntime.so')
-        $mcpDir = Join-Path $Output 'mcp'
-        if (Test-Path $mcpDir) { Copy-Item -Force $sherpaOrt.FullName (Join-Path $mcpDir 'libonnxruntime.so') }
-    }
-
-    $natives = @(Get-ChildItem $Output -Recurse -File -Filter '*.so' | ForEach-Object { $_.Name })
-    foreach ($name in 'libonnxruntime.so', 'libsherpa-onnx-c-api.so') {
-        if ($natives -notcontains $name) { $missing += $name }
-    }
 }
 $sqlite = @(Get-ChildItem $Output -Recurse -File -Filter 'libe_sqlite3*' )
 if ($sqlite.Count -eq 0) { $missing += 'libe_sqlite3.so' }

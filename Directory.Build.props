@@ -15,18 +15,4 @@
     <PackageProjectUrl>https://github.com/smurf123lol/Kouki</PackageProjectUrl>
   </PropertyGroup>
 
-  <!--
-    Распознавание речи (Kouki.Un) подключается пакетом org.k2fsa.sherpa.onnx.
-    Пакет большой (нативные библиотеки под все платформы), поэтому по умолчанию
-    он выключен: сборка без него остаётся быстрой и не требует модели.
-    Включение: dotnet build -p:KoukiEnableSherpa=true
-  -->
-  <PropertyGroup>
-    <KoukiEnableSherpa Condition="'$(KoukiEnableSherpa)' == ''">false</KoukiEnableSherpa>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(KoukiEnableSherpa)' == 'true'">
-    <DefineConstants>$(DefineConstants);KOUKI_SHERPA</DefineConstants>
-  </PropertyGroup>
-
 </Project>

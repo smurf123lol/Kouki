@@ -1,5 +1,5 @@
 <#
-    Downloads a speech recognition model for Kouki.Un (sherpa-onnx, Whisper).
+    Downloads a speech recognition model for the Kouki `un` module (sherpa-onnx, Whisper).
 
     Run on a machine with internet access and tar (Windows 10+ ships tar.exe).
     The model is not stored in the repository: it is large and versioned separately.
@@ -34,7 +34,7 @@ Remove-Item $tarball -Force
 $modelDirectory = Join-Path $Target $archive
 Write-Host ''
 Write-Host "Done. Model directory: $modelDirectory"
-Write-Host 'Point the server at it:'
-Write-Host "    `$env:Kouki__SpeechModelDirectory = '$modelDirectory'"
-Write-Host 'and build with speech recognition enabled:'
-Write-Host '    dotnet build -p:KoukiEnableSherpa=true'
+Write-Host 'Point the `un` module at it (new name; the legacy core name also works):'
+Write-Host "    `$env:Kouki__Speech__ModelDirectory = '$modelDirectory'"
+Write-Host 'Then stage the module with sherpa enabled, see modules\kouki-module-un\README.md:'
+Write-Host '    bash tools/stage-modules.sh   # из дерева модулей, с -p:KoukiEnableSherpa=true'
