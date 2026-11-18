@@ -65,6 +65,8 @@ public sealed class PluginLoader
 
     private readonly List<ModuleInfo> _modules = new();
     private readonly List<LoadedModule> _loaded = new();
+    private readonly Dictionary<string, ModuleCapabilities> _capabilities = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _hookOwners = new(StringComparer.Ordinal);
 
     private ModulesReport? _report;
     private bool _servicesApplied;
@@ -108,7 +110,7 @@ public sealed class PluginLoader
         if (!Directory.Exists(modulesPath))
         {
             _logger?.LogWarning("Каталог модулей {ModulesPath} не найден: загружать нечего.", modulesPath);
-            _report = new ModulesReport(_modules);
+            _report = new ModulesReport(_modules, _capabilities);
             return _report;
         }
 
@@ -203,6 +205,20 @@ public sealed class PluginLoader
             }
 
             ModuleInfo info = LoadCandidate(winner);
+            if (info.Status == ModuleLoadStatus.Loaded && info.Module is not null)
+            {
+                if (_capabilities.Count > 0 || winner.Capabilities is not null)
+                {
+                    _capabilities[winner.Id] = winner.Capabilities ?? new ModuleCapabilities();
+                }
+
+                string? hooksError = ValidateHooks(winner, info.Module);
+                if (hooksError is not null)
+                {
+                    info = Failed(winner.Id, winner.Version, hooksError);
+                }
+            }
+
             _modules.Add(info);
             if (info.Status == ModuleLoadStatus.Loaded && info.Module is not null)
             {
@@ -210,7 +226,7 @@ public sealed class PluginLoader
             }
         }
 
-        _report = new ModulesReport(_modules);
+        _report = new ModulesReport(_modules, _capabilities);
         return _report;
     }
 
@@ -289,6 +305,15 @@ public sealed class PluginLoader
                     services.Add(descriptor);
                 }
             }
+
+            if (_capabilities.TryGetValue(loaded.Info.Id, out ModuleCapabilities? capabilities)
+                && capabilities.Hooks?.Read is { Count: > 0 })
+            {
+                string readerId = loaded.Info.Id;
+                services.AddKeyedSingleton<IHookReader>(
+                    readerId,
+                    (provider, _) => new HookReader(provider.GetRequiredService<IHookRegistry>(), readerId));
+            }
         }
 
         _modules.Clear();
@@ -354,8 +379,13 @@ public sealed class PluginLoader
             return null;
         }
 
+        if (!TryValidateCapabilities(id, version, manifest.Capabilities, failures))
+        {
+            return null;
+        }
+
         CommandSurfaces? manifestSurfaces = manifest.Surfaces is null ? null : surfaces;
-        return new ModuleCandidate(id, version, moduleDirectory, manifest, manifestSurfaces);
+        return new ModuleCandidate(id, version, moduleDirectory, manifest, manifestSurfaces, manifest.Capabilities);
     }
 
     /// <summary>Проверяет модуль по белому списку хоста: <c>id</c> или <c>id@version</c>.</summary>
@@ -512,6 +542,201 @@ public sealed class PluginLoader
         }
     }
 
+    /// <summary>
+    /// Проверяет объявленные возможности до загрузки модуля: владение БД, требование
+    /// аутентификации и синтаксис имён хуков.
+    /// </summary>
+    private static bool TryValidateCapabilities(
+        string id,
+        Version version,
+        ModuleCapabilities? capabilities,
+        List<ModuleInfo> failures)
+    {
+        if (capabilities is null)
+        {
+            return true;
+        }
+
+        string? db = capabilities.Db;
+        if (!string.IsNullOrWhiteSpace(db) && db is not ("own" or "none"))
+        {
+            failures.Add(new ModuleInfo(
+                id, version, ModuleLoadStatus.Failed,
+                $"module.json: capabilities.db '{db}' — ожидается 'own' или 'none'.", null, null, null));
+            return false;
+        }
+
+        string? auth = capabilities.Auth;
+        if (!string.IsNullOrWhiteSpace(auth) && auth is not ("host" or "module" or "none"))
+        {
+            failures.Add(new ModuleInfo(
+                id, version, ModuleLoadStatus.Failed,
+                $"module.json: capabilities.auth '{auth}' — ожидается 'host', 'module' или 'none'.", null, null, null));
+            return false;
+        }
+
+        HashSet<string> provided = new(StringComparer.Ordinal);
+        foreach (string? raw in capabilities.Hooks?.Provide ?? Array.Empty<string>())
+        {
+            string name = raw?.Trim() ?? string.Empty;
+            if (!IsHookNameOf(id, name))
+            {
+                failures.Add(new ModuleInfo(
+                    id, version, ModuleLoadStatus.Failed,
+                    $"module.json: capabilities.hooks.provide '{raw}' вне пространства модуля '{id}'.", null, null, null));
+                return false;
+            }
+
+            if (!provided.Add(name))
+            {
+                failures.Add(new ModuleInfo(
+                    id, version, ModuleLoadStatus.Failed,
+                    $"module.json: capabilities.hooks.provide повторяет хук '{name}'.", null, null, null));
+                return false;
+            }
+        }
+
+        foreach (string? raw in capabilities.Hooks?.Read ?? Array.Empty<string>())
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                failures.Add(new ModuleInfo(
+                    id, version, ModuleLoadStatus.Failed,
+                    "module.json: capabilities.hooks.read содержит пустое имя хука.", null, null, null));
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Сверяет фактическую реализацию <see cref="IHookModule"/> с объявленными
+    /// возможностями: дескрипторы в пространстве модуля, объявленные в
+    /// <c>capabilities.hooks.provide</c>, без повторов между модулями.
+    /// </summary>
+    private string? ValidateHooks(ModuleCandidate candidate, IKoukiModule module)
+    {
+        ModuleHooksCapabilities? declared = candidate.Capabilities?.Hooks;
+        IReadOnlyList<string> provide = declared?.Provide ?? Array.Empty<string>();
+
+        if (module is not IHookModule hookModule)
+        {
+            return provide.Count == 0
+                ? null
+                : $"module.json объявляет хуки ({string.Join(", ", provide)}), но модуль не реализует IHookModule.";
+        }
+
+        IReadOnlyList<HookDescriptor> hooks = hookModule.Hooks ?? Array.Empty<HookDescriptor>();
+        if (hooks.Count == 0)
+        {
+            return provide.Count == 0
+                ? null
+                : $"module.json объявляет хуки ({string.Join(", ", provide)}), но модуль не вернул ни одного дескриптора.";
+        }
+
+        HashSet<string> declaredNames = new(StringComparer.Ordinal);
+        foreach (HookDescriptor hook in hooks)
+        {
+            if (!IsHookNameOf(candidate.Id, hook.Name) || !string.Equals(hook.Owner, candidate.Id, StringComparison.Ordinal))
+            {
+                return $"Дескриптор хука '{hook.Name}' вне пространства модуля '{candidate.Id}' (owner '{hook.Owner}').";
+            }
+
+            if (hook.Version <= 0)
+            {
+                return $"Дескриптор хука '{hook.Name}': version должна быть положительной.";
+            }
+
+            if (hook.TtlMs < 0)
+            {
+                return $"Дескриптор хука '{hook.Name}': ttlMs не может быть отрицательным.";
+            }
+
+            if (!Enum.IsDefined(hook.Mode))
+            {
+                return $"Дескриптор хука '{hook.Name}': неизвестный mode '{(int)hook.Mode}'.";
+            }
+
+            if (hook.Auth is not (HookAuth.Host or HookAuth.Module or HookAuth.Public))
+            {
+                return $"Дескриптор хука '{hook.Name}': auth '{hook.Auth}' — ожидается host, module или public.";
+            }
+
+            if (hook.MaxLimit <= 0)
+            {
+                return $"Дескриптор хука '{hook.Name}': maxLimit должен быть положительным.";
+            }
+
+            if (hook.Readers is null || hook.Readers.Count == 0)
+            {
+                return $"Дескриптор хука '{hook.Name}': readers пуст — хук никто не прочитает.";
+            }
+
+            foreach (string? reader in hook.Readers)
+            {
+                if (!IsValidHookReader(reader))
+                {
+                    return $"Дескриптор хука '{hook.Name}': недопустимый readers '{reader}'.";
+                }
+            }
+
+            if (!provide.Contains(hook.Name, StringComparer.Ordinal))
+            {
+                return $"Хук '{hook.Name}' реализован, но не объявлен в capabilities.hooks.provide.";
+            }
+
+            if (!declaredNames.Add(hook.Name))
+            {
+                return $"Дубликат дескриптора хука '{hook.Name}' в модуле '{candidate.Id}'.";
+            }
+
+            if (_hookOwners.TryGetValue(hook.Name, out string? owner))
+            {
+                return $"Хук '{hook.Name}' уже объявлен модулем '{owner}': имена хуков уникальны.";
+            }
+        }
+
+        foreach (string declaredName in provide)
+        {
+            if (!declaredNames.Contains(declaredName))
+            {
+                return $"module.json объявляет провайдер '{declaredName}', но модуль не вернул его дескриптор.";
+            }
+        }
+
+        foreach (string name in declaredNames)
+        {
+            _hookOwners[name] = candidate.Id;
+        }
+
+        return null;
+    }
+
+    private static bool IsHookNameOf(string owner, string? hookName)
+    {
+        if (string.IsNullOrWhiteSpace(hookName))
+        {
+            return false;
+        }
+
+        return hookName!.StartsWith(owner + ".", StringComparison.Ordinal) &&
+               hookName.Length > owner.Length + 1 &&
+               !hookName.Any(char.IsWhiteSpace);
+    }
+
+    private static bool IsValidHookReader(string? reader)
+    {
+        if (string.IsNullOrWhiteSpace(reader))
+        {
+            return false;
+        }
+
+        return reader is HookCallers.Host or HookCallers.Any ||
+               (reader!.StartsWith(HookCallers.ModulePrefix, StringComparison.Ordinal) &&
+                reader.Length > HookCallers.ModulePrefix.Length);
+    }
+
     private ModuleInfo Failed(ModuleCandidate candidate, string error)
         => Failed(candidate.Id, candidate.Version, error);
 
@@ -531,7 +756,8 @@ public sealed class PluginLoader
         Version Version,
         string ModuleDirectory,
         ModuleManifest Manifest,
-        CommandSurfaces? ManifestSurfaces);
+        CommandSurfaces? ManifestSurfaces,
+        ModuleCapabilities? Capabilities);
 
     /// <summary>Загруженный модуль, чьи сервисы ещё нужно применить.</summary>
     private sealed record LoadedModule(ModuleInfo Info, IKoukiModule Module);

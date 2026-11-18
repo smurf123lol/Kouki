@@ -39,6 +39,7 @@
     <ProjectReference Include="PluginHost\Fixtures\ModuleB\ModuleB.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="PluginHost\Fixtures\WebModule\WebModule.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="PluginHost\Fixtures\ThrowingWebModule\ThrowingWebModule.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="PluginHost\Fixtures\HookModule\HookModule.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

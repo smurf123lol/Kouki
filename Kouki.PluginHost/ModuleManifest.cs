@@ -17,4 +17,10 @@ internal sealed class ModuleManifest
 
     /// <summary>Ограничение поверхностей; <c>null</c> — модуль поверхностей не сужает.</summary>
     public IReadOnlyList<string>? Surfaces { get; set; }
+
+    /// <summary>
+    /// Объявленные возможности модуля (T144): провайдеры/читатели хуков, владение БД,
+    /// требование аутентификации. Ядро сверяет объявленное с реализацией.
+    /// </summary>
+    public ModuleCapabilities? Capabilities { get; set; }
 }

@@ -65,6 +65,7 @@ public static class ApiEndpoints
         api.MapPost("/api/command", commandHandler);
 
         endpoints.MapWakeTelemetryApi();
+        endpoints.MapHookEndpoints();
 
         return endpoints;
     }
