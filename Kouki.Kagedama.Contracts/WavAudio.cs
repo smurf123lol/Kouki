@@ -1,4 +1,4 @@
-namespace Kouki.Questions;
+namespace Kouki.Kagedama.Contracts;
 
 /// <summary>
 /// Разобранный WAV-файл: байты и параметры формата.

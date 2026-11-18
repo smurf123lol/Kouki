@@ -1,11 +1,11 @@
-namespace Kouki.Tasks;
+namespace Kouki.Kagedama.Contracts;
 
 /// <summary>
 /// Отказ приёма, у которого есть код для хоста: HTTP и MCP отвечают на него 400, а не 500.
 /// </summary>
 /// <remarks>
-/// Хосты сначала проверяют фразу правилами <see cref="IntakeRequestPolicy"/> и сами отдают
-/// понятный отказ. Исключение — защита для тех, кто зовёт <see cref="TaskIntakeService"/>
+/// Хосты сначала проверяют фразу правилами <c>IntakeRequestPolicy</c> и сами отдают
+/// понятный отказ. Исключение — защита для тех, кто зовёт <c>TaskIntakeService</c>
 /// напрямую, без границы: фраза, состоящая из одних тегов, не должна превращаться в ошибку сервера.
 /// </remarks>
 public sealed class IntakeRejectionException : Exception
@@ -13,7 +13,7 @@ public sealed class IntakeRejectionException : Exception
     /// <summary>
     /// Создаёт отказ с кодом.
     /// </summary>
-    /// <param name="code">Код отказа, см. <see cref="IntakeRequestPolicy"/>.</param>
+    /// <param name="code">Код отказа, см. <c>IntakeRequestPolicy</c>.</param>
     /// <param name="message">Текст для человека.</param>
     public IntakeRejectionException(string code, string message)
         : base(message)

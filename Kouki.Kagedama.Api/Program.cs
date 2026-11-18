@@ -13,14 +13,7 @@ using Kouki.Mugura.Dispatcher;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
 using Kouki.Un;
-using Kouki.Tasks;
-using Kouki.Tasks.DependencyInjection;
-using Kouki.Questions;
-using Kouki.Reminders.DependencyInjection;
-using Kouki.Questions.DependencyInjection;
-using Kouki.Journal.DependencyInjection;
 using Kouki.Adapters.Console.DependencyInjection;
-using Kouki.Dashboard;
 using Kouki.Yasabi;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -156,16 +149,7 @@ ModulesReport modulesReport = pluginLoader.Load();
 
 // Distinct обязателен: сканирование одной и той же сборки дважды даёт
 // «Duplicate command name» в реестре.
-Assembly[] commandAssemblies =
-[
-    .. new[]
-    {
-        typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
-        typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
-        typeof(Kouki.Questions.Commands.AskHandler).Assembly,
-        typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
-    }.Concat(modulesReport.CommandAssemblies).Distinct(),
-];
+Assembly[] commandAssemblies = modulesReport.CommandAssemblies.Distinct().ToArray();
 
 KoukiHostSettings hostSettings = new()
 {
@@ -182,22 +166,11 @@ KoukiHostSettings hostSettings = new()
     TagModeBySource = new Dictionary<string, string>(serverOptions.TagModeBySource, StringComparer.OrdinalIgnoreCase),
     IntentModelDirectory = serverOptions.IntentModelDirectory,
 };
+// Модульные веб-эндпоинты получают настройки хоста через контракт Contracts,
+// а не через типы хост-проекта: модуль не должен знать про KoukiServerOptions.
+builder.Services.AddSingleton<Kouki.Kagedama.Contracts.Modules.IModuleHostSettings>(
+    new Kouki.Kagedama.Api.ServerModuleHostSettings(serverOptions, hostSettings));
 builder.Services.AddKoukiCore(hostSettings);
-builder.Services.AddTasks(new TaskModuleOptions
-{
-    ConfidenceThreshold = hostSettings.ConfidenceThreshold,
-    DefaultSource = hostSettings.DefaultSource,
-    TagMode = hostSettings.TagMode,
-    TagModeBySource = hostSettings.TagModeBySource,
-    IntentLlm = hostSettings.IntentLlm,
-});
-builder.Services.AddReminders();
-builder.Services.AddQuestions(new QuestionsModuleOptions
-{
-    StoreAudio = serverOptions.StoreAudio,
-    AudioDirectory = serverOptions.AudioDirectory,
-});
-builder.Services.AddJournal();
 builder.Services.AddConsoleAdapters();
 
 // Сервисы модулей применяются после ядра и модулей Kouki: модуль не перекрывает
@@ -228,7 +201,6 @@ string? voiceFallbackReason = speech.VoiceFallbackReason;
 // Хранилище аудио и сам приём регистрирует модуль вопросов (AddQuestions с опциями выше).
 
 // Срок хранения аудио — настройка (Kouki:AudioRetentionDays, по умолчанию 30 дней).
-builder.Services.AddHostedService<AudioRetentionService>();
 
 builder.Services.AddSingleton(System.Threading.Channels.Channel.CreateUnbounded<string>(new System.Threading.Channels.UnboundedChannelOptions { SingleReader = true }));
 builder.Services.AddHostedService<WakeTelemetryVadWorker>();
@@ -315,32 +287,6 @@ app.UseHttpLogging();
 // Лимит ставится после лога (чтобы 429 тоже был виден) и до статики: статику не ограничиваем,
 // ограничение висит только на группе /api.
 app.UseRateLimiter();
-
-// Дашборд — статика из wwwroot; API остаётся под токеном (см. TokenAuthMiddleware).
-string webRoot = new[]
-{
-    Path.Combine(AppContext.BaseDirectory, "wwwroot"),
-    Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"),
-}.FirstOrDefault(Directory.Exists) ?? Path.Combine(AppContext.BaseDirectory, "wwwroot");
-
-// Дашборд собирается без хешей в именах файлов, поэтому браузер не должен держать
-// app.js/styles.css в эвристическом кэше: иначе после деплоя новый HTML работает со
-// старым скриптом (T78, живой деплой 02.11). Проводка — общая с тестами.
-DashboardStaticFiles.Use(app, DashboardStaticFiles.Provider(webRoot));
-
-// Браузер просит /favicon.ico; отдаём SVG-иконку, чтобы не было 404 в логах.
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path.Equals("/favicon.ico", StringComparison.OrdinalIgnoreCase))
-    {
-        context.Response.ContentType = "image/svg+xml";
-        context.Response.Headers.CacheControl = DashboardStaticFiles.CacheControl;
-        await context.Response.SendFileAsync(Path.Combine(webRoot, "favicon.svg"));
-        return;
-    }
-
-    await next();
-});
 
 app.UseMiddleware<TokenAuthMiddleware>();
 app.MapKoukiApi();

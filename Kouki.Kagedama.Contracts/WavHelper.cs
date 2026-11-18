@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace Kouki.Kagedama.Api.Services;
+namespace Kouki.Kagedama.Contracts;
 
 /// <summary>
 /// Утилиты упаковки и проверки аудио-формата WAV (16 кГц, 16 бит, моно).

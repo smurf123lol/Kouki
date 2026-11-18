@@ -1,6 +1,5 @@
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
-using Kouki.Tasks;
 
 namespace Kouki.Kagedama.Api;
 
@@ -90,7 +89,7 @@ public sealed class KoukiServerOptions
     /// классификаторов), символов. Длинный текст — это уже не фраза: обрезать молча нельзя,
     /// поэтому такой запрос отклоняется.
     /// </summary>
-    public int MaxTextLength { get; set; } = IntakeRequestPolicy.DefaultMaxTextLength;
+    public int MaxTextLength { get; set; } = 2000;
 
     /// <summary>
     /// Режим тегов по умолчанию: <c>extract</c> вырезает <c>#теги</c> из фразы, <c>keep</c> оставляет.

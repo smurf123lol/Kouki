@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Kouki.Kagedama.Api.Api;
+namespace Kouki.Kagedama.Contracts.Api;
 
 /// <summary>Запрос на приём фразы.</summary>
 /// <param name="Text">Текст от человека.</param>
