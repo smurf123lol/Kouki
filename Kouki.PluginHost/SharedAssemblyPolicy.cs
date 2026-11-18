@@ -7,6 +7,7 @@ namespace Kouki.PluginHost;
 /// <para>
 /// Общие сборки — контракты ядра и платформа: <c>Kouki.Shimi</c>, <c>Kouki.Mugura</c>,
 /// <c>Kouki.Kagedama.Contracts</c>, <c>Kouki.PluginHost</c> (в нём <see cref="IKoukiWebModule"/>),
+/// <c>Kouki.Yasabi</c>, <c>Kouki.Un</c>, <c>Kouki.Kagedama.Transport</c>,
 /// <c>Microsoft.Extensions.*</c>,
 /// <c>Microsoft.AspNetCore.*</c>, <c>System.*</c>. Они обязаны быть одним типом в процессе,
 /// иначе контракт <see cref="Kouki.Kagedama.Contracts.Modules.IKoukiModule"/> из модуля
@@ -29,6 +30,13 @@ public static class SharedAssemblyPolicy
         // Интерфейс веб-модуля живёт здесь: без shared-копии `is IKoukiWebModule` в хосте
         // даст false, и MapEndpoints модуля молча не вызовется.
         "Kouki.PluginHost",
+        // Ядро после T142 живёт без compile-связей с модулями, но эти сборки — часть ядра:
+        // типы из приватной копии (Yasabi.IClassifierCatalog, Un.ISpeechTranscriber,
+        // Transport.ApiMapping) не совпадут с DI-регистрациями хоста, и endpoints модуля
+        // упадут при первом запросе «Failure to infer one or more parameters».
+        "Kouki.Yasabi",
+        "Kouki.Un",
+        "Kouki.Kagedama.Transport",
         "netstandard",
         "mscorlib",
         "WindowsBase",
