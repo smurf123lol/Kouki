@@ -43,6 +43,10 @@
     <ProjectReference Include="PluginHost\Fixtures\HookModuleB\HookModuleB.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="PluginHost\Fixtures\DuplicateCommandModule\DuplicateCommandModule.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="PluginHost\Fixtures\DuplicateCommandInModule\DuplicateCommandInModule.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="PluginHost\Fixtures\LifecyclePair\LifecyclePair.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="PluginHost\Fixtures\LifecycleThrowing\LifecycleThrowing.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="PluginHost\Fixtures\LifecycleTimeout\LifecycleTimeout.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="PluginHost\Fixtures\HostedServiceModule\HostedServiceModule.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
