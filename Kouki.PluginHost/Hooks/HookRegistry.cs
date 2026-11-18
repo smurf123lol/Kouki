@@ -269,6 +269,7 @@ public sealed class HookRegistry : IHookRegistry
     private readonly ModulesReport _report;
     private readonly Dictionary<string, IHookProvider> _providers;
     private readonly IReadOnlyList<HookDescriptor> _descriptors;
+    private readonly IReadOnlyList<string> _providerFailures;
     private readonly TimeProvider _time;
     private readonly ILogger<HookRegistry>? _logger;
     /// <summary>Предел числа записей TTL-кэша: ключ включает пользовательский ввод.</summary>
@@ -285,16 +286,22 @@ public sealed class HookRegistry : IHookRegistry
     /// Они объявлены не модулем, а хостом, поэтому не проходят через загрузчик.
     /// </param>
     /// <param name="logger">Логгер реестра.</param>
+    /// <param name="providerFailures">
+    /// Имена провайдеров, которые не создались в DI (T157). Реестр живёт без них:
+    /// их хуки отвечают 503, остальные работают. Пусто — все провайдеры создались.
+    /// </param>
     public HookRegistry(
         ModulesReport report,
         IEnumerable<IHookProvider>? providers = null,
         TimeProvider? timeProvider = null,
         IEnumerable<HookDescriptor>? hostHooks = null,
-        ILogger<HookRegistry>? logger = null)
+        ILogger<HookRegistry>? logger = null,
+        IReadOnlyList<string>? providerFailures = null)
     {
         _report = report ?? throw new ArgumentNullException(nameof(report));
         _time = timeProvider ?? TimeProvider.System;
         _logger = logger;
+        _providerFailures = providerFailures ?? Array.Empty<string>();
 
         _descriptors = _report.Hooks
             .Concat(hostHooks ?? Array.Empty<HookDescriptor>())
@@ -363,9 +370,14 @@ public sealed class HookRegistry : IHookRegistry
 
         if (!_providers.TryGetValue(descriptor.Name, out IHookProvider? provider))
         {
+            // T157: провайдер мог не создаться (например, модуль не смог открыть свою БД).
+            // Это 503 только для хуков упавшего владельца, а не 500 для всего /api/hooks.
+            string reason = _providerFailures.Count == 0
+                ? "провайдер хука не зарегистрирован (ни модулем, ни хостом)"
+                : $"провайдер не создался ({string.Join(", ", _providerFailures)})";
             throw new HookException(
                 HookErrorCodes.Unavailable,
-                $"У хука '{descriptor.Name}' нет провайдера: модуль не зарегистрировал IHookProvider.");
+                $"У хука '{descriptor.Name}' нет провайдера: {reason}.");
         }
 
         HookEnvelope envelope = await provider.ReadAsync(effective, cancellationToken).ConfigureAwait(false);
@@ -484,6 +496,85 @@ public sealed class HookRegistry : IHookRegistry
 }
 
 /// <summary>
+/// Создание провайдеров хуков по одному, терпимо к падению отдельного провайдера (T157).
+/// </summary>
+/// <remarks>
+/// <para>
+/// Обычный <c>GetServices&lt;IHookProvider&gt;()</c> конструирует все реализации в одном
+/// перечислении: исключение из конструктора любого модуля валит создание реестра, и тогда
+/// 500 отвечают ВСЕ хуки, включая хуки ядра и живых модулей (инцидент 19.11.2026 с
+/// модулем obsidian: SQLite Error 14 в его конструкторе).
+/// </para>
+/// <para>
+/// Здесь каждый дескриптор регистрации разрешается отдельно: упавший провайдер попадает
+/// в список отказов, остальные продолжают работать, а хуки упавшего владельца честно
+/// отвечают 503 <c>hook_unavailable</c>.
+/// </para>
+/// </remarks>
+internal static class HookProviderResolution
+{
+    /// <summary>Создаёт провайдеров, не давая одному исключению обрушить остальные.</summary>
+    /// <param name="provider">Контейнер хоста.</param>
+    /// <param name="descriptors">Регистрации <see cref="IHookProvider"/> из DI.</param>
+    /// <param name="logger">Логгер реестра (может отсутствовать).</param>
+    /// <returns>Созданные провайдеры и имена тех, что не создались.</returns>
+    public static (IHookProvider[] Providers, string[] Failures) Resolve(
+        IServiceProvider provider,
+        IReadOnlyList<ServiceDescriptor> descriptors,
+        ILogger? logger)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        ArgumentNullException.ThrowIfNull(descriptors);
+
+        List<IHookProvider> providers = new(descriptors.Count);
+        List<string> failures = new();
+
+        foreach (ServiceDescriptor descriptor in descriptors)
+        {
+            string name = descriptor.ImplementationType?.FullName
+                ?? descriptor.ImplementationInstance?.GetType().FullName
+                ?? descriptor.ServiceType.FullName
+                ?? "IHookProvider";
+            try
+            {
+                object? instance = descriptor.ImplementationInstance;
+                if (instance is null && descriptor.ImplementationFactory is { } factory)
+                {
+                    instance = factory(provider);
+                }
+
+                if (instance is null && descriptor.ImplementationType is { } implementationType)
+                {
+                    instance = ActivatorUtilities.GetServiceOrCreateInstance(provider, implementationType);
+                }
+
+                if (instance is IHookProvider hookProvider)
+                {
+                    providers.Add(hookProvider);
+                }
+                else if (instance is not null)
+                {
+                    failures.Add(name);
+                    logger?.LogError(
+                        "Регистрация {Provider} вернула {Type}, а не IHookProvider — провайдер не используется.",
+                        name, instance.GetType().FullName);
+                }
+            }
+            catch (Exception exception)
+            {
+                failures.Add(name);
+                logger?.LogError(
+                    exception,
+                    "Провайдер хука {Provider} не создался: его хуки отвечают 503, остальные хуки работают.",
+                    name);
+            }
+        }
+
+        return (providers.ToArray(), failures.ToArray());
+    }
+}
+
+/// <summary>
 /// Читалка хуков для модуля-читателя: подставляет свой caller и проверки ядра.
 /// </summary>
 /// <remarks>
@@ -535,12 +626,27 @@ public static class HookServiceCollectionExtensions
         // N5 (T144 П2): общий IHookRegistry модулям не отдаётся — иначе модуль мог бы
         // подставить caller=host и обойти readers. Хост получает его keyed, модули —
         // только HookReader со своим id (регистрируется в ApplyServices).
-        services.TryAddSingleton(provider => new HookRegistry(
-            report,
-            provider.GetServices<IHookProvider>(),
-            timeProvider ?? provider.GetService<TimeProvider>(),
-            hostHooks,
-            provider.GetService<ILogger<HookRegistry>>()));
+        // T157: регистрации IHookProvider создаём по одной, чтобы исключение в конструкторе
+        // одного модуля не валило реестр целиком. Снимок регистраций НЕ берём здесь: хостовые
+        // провайдеры (system.health, modules.info) регистрируются ПОСЛЕ AddHookRegistry
+        // (`Kouki.Kagedama.Api/Program.cs`), поэтому список читается в момент создания реестра.
+        IServiceCollection captured = services;
+        services.TryAddSingleton(provider =>
+        {
+            ILogger<HookRegistry>? logger = provider.GetService<ILogger<HookRegistry>>();
+            ServiceDescriptor[] providerDescriptors = captured
+                .Where(descriptor => descriptor.ServiceType == typeof(IHookProvider))
+                .ToArray();
+            (IHookProvider[] providers, string[] failures) =
+                HookProviderResolution.Resolve(provider, providerDescriptors, logger);
+            return new HookRegistry(
+                report,
+                providers,
+                timeProvider ?? provider.GetService<TimeProvider>(),
+                hostHooks,
+                logger,
+                failures);
+        });
         services.TryAddKeyedSingleton<IHookRegistry>(
             HookCallers.Host,
             (provider, _) => provider.GetRequiredService<HookRegistry>());
