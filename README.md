@@ -314,13 +314,20 @@ sudo bash app/deploy/install.sh app       # пользователь, катал
 
 ## Документация
 
-- `docfx_project/docs/architecture.md` — архитектура и слои.
-- `docfx_project/docs/dataflow.md` — путь команды от входной точки до хендлера.
-- `docfx_project/docs/guides/development.md` — как добавить команду и прогнать тесты.
-- `docfx_project/docs/guides/routers.md` — роутеры и декораторы.
+Документация и спецификации живут в банке знаний `../kouki-knowledge` (правило T153:
+зеркала нет, правки — только в банке).
+
+- `../kouki-knowledge/docs/core/architecture.md` — архитектура ядра: слои, граф
+  зависимостей, регистрация и запуск хоста (`StaticRouter`/`DelegatingRouter`).
+- `../kouki-knowledge/docs/notes/architecture/датафлоу и типизация.md` — путь фразы
+  от приёма до команды.
+- `../kouki-knowledge/docs/core/module-model.md` и
+  `../kouki-knowledge/docs/modules/how-to-create.md` — контракт модуля и как добавить
+  команду/модуль; тесты — `CONTRIBUTING.md` и `docs/build-and-test.md`.
 - `deploy/README.md` — установка на Linux, обновление, диагностика, резервные копии.
-- `docfx_project/docs/security.md` — модель угроз: что защищаем, что осознанно не
-  защищено, как запускать безопасно.
+- `../kouki-knowledge/docs/notes/server/Сервер Kouki — спецификация.md` (раздел
+  «Ограничения и риски») и `../kouki-knowledge/docs/core/invariants.md` — что защищаем,
+  что осознанно не защищено, как запускать безопасно.
 
 ## Лицензия
 

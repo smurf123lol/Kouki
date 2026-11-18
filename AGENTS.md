@@ -1,8 +1,9 @@
 # AGENTS.md — правила работы с репозиторием Kouki
 
 Адресовано человеку и агенту: здесь только то, что нельзя узнать из кода за минуту и что
-ломается чаще всего при генерации изменений. Архитектура — в `docfx_project/docs/`,
-состояние работ — в заметках воркспейса (`notes-updated\Задачи Kouki.md`).
+ломается чаще всего при генерации изменений. Архитектура — в банке знаний
+(`../kouki-knowledge/docs/core/architecture.md`), состояние работ — в реестре задач
+(`notes-updated\Задачи Kouki.md`).
 
 ## Что это за проект
 
@@ -204,7 +205,6 @@ questions, journal, dashboard, obsidian, telemetry, un) живут отдель�
   В корне воркспейса и в корне репозитория ничего временного не оставлять.
 - `bin/`, `obj/`, `models/`, `*.sqlite`, `station-audio/` — в `.gitignore`; проверить перед
   коммитом, что в индекс не попали.
-- `docfx_project/_site` и `docfx_project/api` — сгенерированные, в индекс не возвращать.
 
 ## Что обновлять вместе с кодом
 
@@ -214,7 +214,8 @@ questions, journal, dashboard, obsidian, telemetry, un) живут отдель�
    `../kouki-knowledge/docs/notes/architecture/датафлоу и типизация.md` — как устроено сейчас;
 2. `notes-updated\Задачи Kouki.md` — статус задачи (✅/🟡/⛔) и дата;
 3. `README.md` — разделы, которые читает новый человек;
-4. `docfx_project/docs/architecture.md` и `dataflow.md` — если менялись контракты.
+4. `../kouki-knowledge/docs/core/architecture.md` и `dataflow.md` — если менялись контракты
+   (в банке, см. п. 5).
 5. `../kouki-knowledge/docs/...` — документация и спецификации правятся **только в банке**
    (зеркала и синка нет, T153); после правок пересобрать `bash ../kouki-knowledge/tools/build-bank.sh`
    и закоммитить в репозитории банка (`bank: <что>`).

@@ -106,7 +106,8 @@ public sealed class CountTasksHandler(ITaskStore store) : ICommandHandler<CountT
 - [ ] Тесты зелёные; новые тесты есть на каждый новый контракт.
 - [ ] Нет новых литералов статусов/источников/приоритетов — только `*Statuses`/`TaskSources`/`TaskPriorities`.
 - [ ] Запись в БД — через хранилища и `IUnitOfWork`, если таблиц больше одной.
-- [ ] Обновлены `README.md` и, при смене контрактов, `docfx_project/docs/*`.
+- [ ] Обновлены `README.md` и банк знаний (`../kouki-knowledge`); после правок —
+      `bash ../kouki-knowledge/tools/build-bank.sh`.
 - [ ] В заметках воркспейса отмечен статус задачи (`notes-updated\Задачи Kouki.md`).
 - [ ] В индекс не попали `bin/`, `obj/`, `models/`, `*.sqlite`, аудио.
 
