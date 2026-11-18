@@ -23,6 +23,12 @@ public class SharedAssemblyPolicyTests
     [InlineData("Kouki.Yasabi")]
     [InlineData("Kouki.Un")]
     [InlineData("Kouki.Kagedama.Transport")]
+    // Остальные сборки ядра, типы которых модули получают из DI (T144 П2, §2.6.3):
+    // приватная копия даёт свой SqliteSession/интерфейсы ответчика и ломает резолвинг.
+    [InlineData("Kouki.Kagedama.Data")]
+    [InlineData("Kouki.Kotae")]
+    [InlineData("Kouki.Kagedama")]
+    [InlineData("Kouki.Adapters.Console")]
     // Платформа.
     [InlineData("System.Runtime")]
     [InlineData("Microsoft.Extensions.DependencyInjection.Abstractions")]

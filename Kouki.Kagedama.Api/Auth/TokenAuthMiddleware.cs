@@ -83,10 +83,19 @@ public sealed class TokenAuthMiddleware(
     // Токен закрывает API, но не сам дашборд: иначе браузер не смог бы загрузить страницу
     // и скрипты, а без них неоткуда взять и передать токен. Дополнительные открытые
     // пути приходят из настроек (Kouki:PublicPaths), а не правятся в коде.
+    //
+    // Fail-closed (T144 П2): всё под /api/* закрыто по умолчанию. Открыты ровно два
+    // случая — точный /api/health (liveness-проба без секретов) и явно перечисленные
+    // PublicPaths. Совпадение /api/health — только полное: иначе /api/healthz или
+    // /api/health/../tasks оказались бы открыты по префиксу.
     private bool IsPublicPath(PathString path)
     {
-        if (!path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWithSegments("/api/health", StringComparison.OrdinalIgnoreCase))
+        if (!path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (path.Equals("/api/health", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }

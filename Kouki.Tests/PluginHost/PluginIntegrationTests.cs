@@ -216,7 +216,7 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
             provider.GetRequiredService<Kouki.Shimi.Context.IContextRegistry>(),
             provider.GetRequiredService<ModulesReport>(),
             provider.GetRequiredService<CommandRegistry>(),
-            provider.GetRequiredService<IHookRegistry>());
+            provider.GetRequiredKeyedService<IHookRegistry>(HookCallers.Host));
 
         Assert.Contains(tools.Tools, tool => tool.Name == "fixture_mcp");
         Assert.Contains(tools.Tools, tool => tool.Name == "hooks_list");

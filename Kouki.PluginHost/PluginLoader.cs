@@ -211,23 +211,129 @@ public sealed class PluginLoader
                 {
                     _capabilities[winner.Id] = winner.Capabilities ?? new ModuleCapabilities();
                 }
-
-                string? hooksError = ValidateHooks(winner, info.Module);
-                if (hooksError is not null)
-                {
-                    info = Failed(winner.Id, winner.Version, hooksError);
-                }
             }
 
             _modules.Add(info);
             if (info.Status == ModuleLoadStatus.Loaded && info.Module is not null)
             {
-                _loaded.Add(new LoadedModule(info, info.Module));
+                _loaded.Add(new LoadedModule(info, info.Module, winner.Capabilities));
             }
         }
 
+        // Дубли имён команд между модулями и объявления хуков проверяются после того,
+        // как состав загрузки определён: обе проверки могут перевести модуль в failed,
+        // и его команды/хуки не должны попасть в отчёт.
+        DetectDuplicateCommands();
+        ApplyHooksValidation();
+
         _report = new ModulesReport(_modules, _capabilities);
         return _report;
+    }
+
+    /// <summary>
+    /// Ищет дубли имён команд: внутри одного модуля и между модулями — модуль failed.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Mugura.Registry.CommandRegistry"/> бросает на дубле, и падал бы весь хост.
+    /// Поэтому конфликт разрешается здесь, до <c>AddMugura</c>: модуль, объявивший имя
+    /// дважды или уже занятое другим модулем, уходит в <c>failed</c> с причиной
+    /// <c>duplicate_command:&lt;name&gt;</c>, остальные работают. Дубли внутри модуля
+    /// проверяются по его собственным сборкам: имя, встреченное второй раз в том же
+    /// наборе, — тоже ошибка модуля, а не хоста.
+    /// </remarks>
+    private void DetectDuplicateCommands()
+    {
+        Dictionary<string, string> owners = new(StringComparer.Ordinal);
+
+        foreach (LoadedModule loaded in _loaded.ToArray())
+        {
+            List<string> names = new();
+            foreach (Assembly assembly in loaded.Module.CommandAssemblies)
+            {
+                foreach (CommandSurfaceInfo command in CommandSurfaceCatalog.Describe(assembly))
+                {
+                    names.Add(command.CommandName);
+                }
+            }
+
+            string? duplicate = FindDuplicateCommand(names, owners, loaded.Info.Id);
+
+            if (duplicate is not null)
+            {
+                FailLoaded(loaded.Info.Id, $"duplicate_command:{duplicate}");
+                continue;
+            }
+
+            foreach (string name in names)
+            {
+                owners[name] = loaded.Info.Id;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Первое имя, которое модуль объявляет повторно или которое занято другим модулем.
+    /// </summary>
+    /// <param name="names">Имена команд модуля в порядке объявления.</param>
+    /// <param name="owners">Имя команды → модуль, уже занявший его.</param>
+    /// <param name="moduleId">Идентификатор проверяемого модуля.</param>
+    /// <returns>Дублирующееся имя или <c>null</c>, если конфликтов нет.</returns>
+    private static string? FindDuplicateCommand(
+        List<string> names,
+        Dictionary<string, string> owners,
+        string moduleId)
+    {
+        HashSet<string> localNames = new(StringComparer.Ordinal);
+
+        foreach (string name in names)
+        {
+            // Дубль внутри модуля: то же имя уже объявлено его предыдущей командой.
+            if (!localNames.Add(name))
+            {
+                return name;
+            }
+
+            if (owners.TryGetValue(name, out string? owner)
+                && !string.Equals(owner, moduleId, StringComparison.Ordinal))
+            {
+                return name;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Проверяет объявленные хуки у модулей, оставшихся загруженными.</summary>
+    private void ApplyHooksValidation()
+    {
+        foreach (LoadedModule loaded in _loaded.ToArray())
+        {
+            string? hooksError = ValidateHooks(loaded.Info.Id, loaded.Capabilities, loaded.Module);
+            if (hooksError is not null)
+            {
+                FailLoaded(loaded.Info.Id, hooksError);
+            }
+        }
+    }
+
+    /// <summary>Переводит уже добавленный загруженный модуль в <c>failed</c> и убирает его из состава.</summary>
+    private void FailLoaded(string moduleId, string error)
+    {
+        ModuleInfo[] modules = [.. _modules];
+        for (int index = 0; index < modules.Length; index++)
+        {
+            if (!string.Equals(modules[index].Id, moduleId, StringComparison.Ordinal)
+                || modules[index].Status != ModuleLoadStatus.Loaded)
+            {
+                continue;
+            }
+
+            modules[index] = Failed(moduleId, modules[index].Version, error);
+        }
+
+        _modules.Clear();
+        _modules.AddRange(modules);
+        _loaded.RemoveAll(loaded => string.Equals(loaded.Info.Id, moduleId, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -312,7 +418,7 @@ public sealed class PluginLoader
                 string readerId = loaded.Info.Id;
                 services.AddKeyedSingleton<IHookReader>(
                     readerId,
-                    (provider, _) => new HookReader(provider.GetRequiredService<IHookRegistry>(), readerId));
+                    (provider, _) => new HookReader(provider.GetRequiredService<HookRegistry>(), readerId));
             }
         }
 
@@ -615,9 +721,9 @@ public sealed class PluginLoader
     /// возможностями: дескрипторы в пространстве модуля, объявленные в
     /// <c>capabilities.hooks.provide</c>, без повторов между модулями.
     /// </summary>
-    private string? ValidateHooks(ModuleCandidate candidate, IKoukiModule module)
+    private string? ValidateHooks(string moduleId, ModuleCapabilities? capabilities, IKoukiModule module)
     {
-        ModuleHooksCapabilities? declared = candidate.Capabilities?.Hooks;
+        ModuleHooksCapabilities? declared = capabilities?.Hooks;
         IReadOnlyList<string> provide = declared?.Provide ?? Array.Empty<string>();
 
         if (module is not IHookModule hookModule)
@@ -638,9 +744,9 @@ public sealed class PluginLoader
         HashSet<string> declaredNames = new(StringComparer.Ordinal);
         foreach (HookDescriptor hook in hooks)
         {
-            if (!IsHookNameOf(candidate.Id, hook.Name) || !string.Equals(hook.Owner, candidate.Id, StringComparison.Ordinal))
+            if (!IsHookNameOf(moduleId, hook.Name) || !string.Equals(hook.Owner, moduleId, StringComparison.Ordinal))
             {
-                return $"Дескриптор хука '{hook.Name}' вне пространства модуля '{candidate.Id}' (owner '{hook.Owner}').";
+                return $"Дескриптор хука '{hook.Name}' вне пространства модуля '{moduleId}' (owner '{hook.Owner}').";
             }
 
             if (hook.Version <= 0)
@@ -688,7 +794,7 @@ public sealed class PluginLoader
 
             if (!declaredNames.Add(hook.Name))
             {
-                return $"Дубликат дескриптора хука '{hook.Name}' в модуле '{candidate.Id}'.";
+                return $"Дубликат дескриптора хука '{hook.Name}' в модуле '{moduleId}'.";
             }
 
             if (_hookOwners.TryGetValue(hook.Name, out string? owner))
@@ -707,7 +813,7 @@ public sealed class PluginLoader
 
         foreach (string name in declaredNames)
         {
-            _hookOwners[name] = candidate.Id;
+            _hookOwners[name] = moduleId;
         }
 
         return null;
@@ -760,5 +866,5 @@ public sealed class PluginLoader
         ModuleCapabilities? Capabilities);
 
     /// <summary>Загруженный модуль, чьи сервисы ещё нужно применить.</summary>
-    private sealed record LoadedModule(ModuleInfo Info, IKoukiModule Module);
+    private sealed record LoadedModule(ModuleInfo Info, IKoukiModule Module, ModuleCapabilities? Capabilities);
 }

@@ -181,6 +181,10 @@ builder.Services.AddSingleton(pluginLoader);
 builder.Services.AddSingleton(modulesReport);
 builder.Services.AddHookRegistry(modulesReport);
 
+// Гейт команд (T144 П2): политика доступа к командам поверх отчёта загрузки.
+// Без отчёта гейта нет — это стенды тестов/чужой продукт; в хостах он обязателен.
+builder.Services.AddCommandGuards(modulesReport);
+
 // Голос: без пакета sherpa-onnx работает заглушка (503 на /api/voice),
 // с -p:KoukiEnableSherpa=true подключается настоящее распознавание.
 // Модели может не быть (свежая установка, чужой сервер): это повод работать

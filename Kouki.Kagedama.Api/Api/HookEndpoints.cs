@@ -5,6 +5,7 @@ using Kouki.PluginHost;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Kouki.Kagedama.Api.Api;
 
@@ -39,7 +40,7 @@ public static class HookEndpoints
             // Реестр разрешаем сами: у хоста без AddHookRegistry не должно быть
             // «выведенного body-параметра» — иначе минимальное API падает ещё до
             // выбора эндпоинта и отвечает 500 на любой маршрут.
-            IHookRegistry hooks = http.RequestServices.GetRequiredService<IHookRegistry>();
+            IHookRegistry hooks = http.RequestServices.GetRequiredKeyedService<IHookRegistry>(HookCallers.Host);
             HookListItem[] items = hooks.Descriptors.Select(Describe).ToArray();
             return Results.Json(new HookListResponse(items), HookJson.Options);
         });
@@ -54,7 +55,7 @@ public static class HookEndpoints
         {
             try
             {
-                IHookRegistry hooks = http.RequestServices.GetRequiredService<IHookRegistry>();
+                IHookRegistry hooks = http.RequestServices.GetRequiredKeyedService<IHookRegistry>(HookCallers.Host);
                 HookEnvelope envelope = await hooks.ReadAsync(
                     name,
                     HookCallers.Host,
@@ -63,7 +64,7 @@ public static class HookEndpoints
 
                 string etag = HookETags.Of(envelope);
                 http.Response.Headers.ETag = etag;
-                http.Response.Headers.CacheControl = $"public, max-age={Math.Max(0, envelope.TtlMs / 1000)}";
+                http.Response.Headers.CacheControl = $"private, max-age={Math.Max(0, envelope.TtlMs / 1000)}";
 
                 string ifNoneMatch = http.Request.Headers.IfNoneMatch.ToString();
                 if (ifNoneMatch.Contains(etag, StringComparison.OrdinalIgnoreCase))

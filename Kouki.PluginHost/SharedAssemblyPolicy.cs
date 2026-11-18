@@ -37,6 +37,13 @@ public static class SharedAssemblyPolicy
         "Kouki.Yasabi",
         "Kouki.Un",
         "Kouki.Kagedama.Transport",
+        // T144 П2: остальные сборки ядра, типы которых модули получают из DI. Приватная
+        // копия Kagedama.Data даёт чужой SqliteSession, Kotae — свои интерфейсы ответчика,
+        // Kagedama — свой KoukiHosting, Adapters.Console — свои адаптеры окружения.
+        "Kouki.Kagedama.Data",
+        "Kouki.Kotae",
+        "Kouki.Kagedama",
+        "Kouki.Adapters.Console",
         "netstandard",
         "mscorlib",
         "WindowsBase",

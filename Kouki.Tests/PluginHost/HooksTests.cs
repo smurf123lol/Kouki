@@ -297,6 +297,10 @@ public sealed class HooksTests : PluginHostTestBase
 
         IHookReader reader = provider.GetRequiredKeyedService<IHookReader>("hookmod");
 
+        // N5 (T144 П2): модулям общий реестр не виден — только keyed host и их HookReader.
+        Assert.Null(provider.GetService<IHookRegistry>());
+        Assert.NotNull(provider.GetRequiredKeyedService<IHookRegistry>(HookCallers.Host));
+
         // Владелец хука сам решает, кого пускать: объявленной возможности мало.
         HookException forbidden = await Assert.ThrowsAsync<HookException>(() => reader
             .ReadAsync(ModuleStateHook, new HookQuery(), CancellationToken.None).AsTask());
@@ -421,6 +425,51 @@ public sealed class HooksTests : PluginHostTestBase
             });
     }
 
+    [Fact]
+    public void Snapshot_envelope_requires_seq()
+    {
+        HookDescriptor descriptor = DescriptorOf(StateHook);
+        HookEnvelope snapshot = new(
+            descriptor.Name,
+            descriptor.Owner,
+            descriptor.Version,
+            descriptor.Mode,
+            DateTimeOffset.UtcNow,
+            null,
+            null,
+            false,
+            descriptor.TtlMs,
+            new JsonObject());
+
+        HookException typed = Assert.Throws<HookException>(() => HookEnvelopes.Validate(descriptor, snapshot));
+        Assert.Equal(HookErrorCodes.InvalidEnvelope, typed.Code);
+        Assert.Contains("seq", typed.Message);
+
+        JsonObject json = EnvelopeJson(descriptor);
+        json.Remove("seq");
+        HookException invalid = Assert.Throws<HookException>(() => HookEnvelopes.ValidateJson(descriptor, json));
+        Assert.Equal(HookErrorCodes.InvalidEnvelope, invalid.Code);
+        Assert.Contains("seq", invalid.Message);
+    }
+
+    [Theory]
+    [InlineData("demo.forbidden", System.Net.HttpStatusCode.Forbidden)]
+    [InlineData("demo.unavailable", System.Net.HttpStatusCode.ServiceUnavailable)]
+    public async Task Hooks_endpoint_maps_hook_errors(string hook, System.Net.HttpStatusCode expected)
+    {
+        (WebApplication app, HttpClient client) = await StartHookHostAsync(new ThrowingRegistry());
+
+        HttpResponseMessage response = await client.GetAsync($"/api/hooks/{hook}");
+        string body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Contains(expected == System.Net.HttpStatusCode.Forbidden
+            ? HookErrorCodes.Forbidden
+            : HookErrorCodes.Unavailable, body);
+        await app.StopAsync();
+        await app.DisposeAsync();
+    }
+
     private static HookRegistry NewRegistry(
         out CountingProvider counting,
         IHookProvider? provider = null,
@@ -466,7 +515,8 @@ public sealed class HooksTests : PluginHostTestBase
         });
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Services.AddSingleton(registry);
+        // Хост получает реестр keyed (T144 П2, N5): общий IHookRegistry модулям не виден.
+        builder.Services.AddKeyedSingleton<IHookRegistry>(HookCallers.Host, registry);
         builder.Services.AddRateLimiter(options => options.AddFixedWindowLimiter("api", limiter =>
         {
             limiter.PermitLimit = 1000;
@@ -482,6 +532,27 @@ public sealed class HooksTests : PluginHostTestBase
             .Features.Get<IServerAddressesFeature>()!
             .Addresses.First();
         return (app, new HttpClient { BaseAddress = new Uri(address) });
+    }
+
+    /// <summary>Реестр-заглушка для проверки HTTP-маппинга 403/503 (T144 П2, N6).</summary>
+    private sealed class ThrowingRegistry : IHookRegistry
+    {
+        public IReadOnlyList<HookDescriptor> Descriptors => Array.Empty<HookDescriptor>();
+
+        public ValueTask<HookEnvelope> ReadAsync(
+            string hook,
+            string caller,
+            HookQuery query,
+            CancellationToken cancellationToken)
+        {
+            _ = caller;
+            _ = query;
+            cancellationToken.ThrowIfCancellationRequested();
+
+            throw hook.EndsWith(".forbidden", StringComparison.Ordinal)
+                ? new HookException(HookErrorCodes.Forbidden, $"Читатель не допущен к '{hook}'.")
+                : new HookException(HookErrorCodes.Unavailable, $"У хука '{hook}' нет провайдера.");
+        }
     }
 
     /// <summary>Модуль-фикстура для тестов реестра: два хука без загрузчика.</summary>
