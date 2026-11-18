@@ -373,7 +373,7 @@ public sealed class HookRegistry : IHookRegistry
             // T157: провайдер мог не создаться (например, модуль не смог открыть свою БД).
             // Это 503 только для хуков упавшего владельца, а не 500 для всего /api/hooks.
             string reason = _providerFailures.Count == 0
-                ? "модуль не зарегистрировал IHookProvider"
+                ? "провайдер хука не зарегистрирован (ни модулем, ни хостом)"
                 : $"провайдер не создался ({string.Join(", ", _providerFailures)})";
             throw new HookException(
                 HookErrorCodes.Unavailable,
@@ -626,14 +626,17 @@ public static class HookServiceCollectionExtensions
         // N5 (T144 П2): общий IHookRegistry модулям не отдаётся — иначе модуль мог бы
         // подставить caller=host и обойти readers. Хост получает его keyed, модули —
         // только HookReader со своим id (регистрируется в ApplyServices).
-        // T157: регистрации IHookProvider запоминаем как дескрипторы, а создаём по одной,
-        // чтобы исключение в конструкторе одного модуля не валило реестр целиком.
-        ServiceDescriptor[] providerDescriptors = services
-            .Where(descriptor => descriptor.ServiceType == typeof(IHookProvider))
-            .ToArray();
+        // T157: регистрации IHookProvider создаём по одной, чтобы исключение в конструкторе
+        // одного модуля не валило реестр целиком. Снимок регистраций НЕ берём здесь: хостовые
+        // провайдеры (system.health, modules.info) регистрируются ПОСЛЕ AddHookRegistry
+        // (`Kouki.Kagedama.Api/Program.cs`), поэтому список читается в момент создания реестра.
+        IServiceCollection captured = services;
         services.TryAddSingleton(provider =>
         {
             ILogger<HookRegistry>? logger = provider.GetService<ILogger<HookRegistry>>();
+            ServiceDescriptor[] providerDescriptors = captured
+                .Where(descriptor => descriptor.ServiceType == typeof(IHookProvider))
+                .ToArray();
             (IHookProvider[] providers, string[] failures) =
                 HookProviderResolution.Resolve(provider, providerDescriptors, logger);
             return new HookRegistry(

@@ -390,6 +390,46 @@ public sealed class HooksTests : PluginHostTestBase
     }
 
     [Fact]
+    public async Task Provider_registered_after_add_hook_registry_is_resolved()
+    {
+        // D1 из ревью T157: хостовые провайдеры (system.health, modules.info) регистрируются
+        // ПОСЛЕ AddHookRegistry — см. Kouki.Kagedama.Api/Program.cs (AddHookRegistry :173,
+        // AddSingleton<IHookProvider> :174-181). Снимок регистраций в момент вызова ломал их:
+        // /api/hooks/system.health отвечал 503. Снимок обязан браться при создании реестра.
+        string root = CreateModulesRoot();
+        StageHookModule(root, provide: new[] { ModuleStateHook, ModuleFeedHook }, read: Array.Empty<string>());
+
+        ServiceCollection services = new();
+        ModulesReport report = LoadModules(services, root);
+        services.AddHookRegistry(report, hostHooks: new[]
+        {
+            new HookDescriptor(
+                LateProvider.Hook,
+                "host",
+                Version: 1,
+                HookMode.Snapshot,
+                TtlMs: 0,
+                HookAuth.Host,
+                new[] { HookCallers.Host }),
+        });
+
+        // Провайдер хоста приходит после реестра — ровно как в Program.cs.
+        services.AddSingleton<IHookProvider, LateProvider>();
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        IHookRegistry registry = provider.GetRequiredKeyedService<IHookRegistry>(HookCallers.Host);
+
+        // Обычный (неупавший) провайдер из модуля виден, поздно зарегистрированный — тоже.
+        HookEnvelope moduleHook = await registry.ReadAsync(
+            ModuleStateHook, HookCallers.Host, new HookQuery(), CancellationToken.None);
+        Assert.Equal(ModuleStateHook, moduleHook.Hook);
+
+        HookEnvelope lateHook = await registry.ReadAsync(
+            LateProvider.Hook, HookCallers.Host, new HookQuery(), CancellationToken.None);
+        Assert.Equal(LateProvider.Hook, lateHook.Hook);
+    }
+
+    [Fact]
     public async Task Hooks_endpoint_lists_descriptors_without_data()
     {
         (WebApplication app, HttpClient client) = await StartHookHostAsync(NewRegistry(out _));
@@ -703,6 +743,27 @@ public sealed class HooksTests : PluginHostTestBase
         }
     }
 
+    /// <summary>Провайдер хоста, зарегистрированный после <c>AddHookRegistry</c> (D1 ревью T157).</summary>
+    private sealed class LateProvider : IHookProvider
+    {
+        public const string Hook = "host.late";
+
+        public string HookName => Hook;
+
+        public ValueTask<HookEnvelope> ReadAsync(HookQuery query, CancellationToken cancellationToken)
+            => ValueTask.FromResult(new HookEnvelope(
+                Hook,
+                "host",
+                1,
+                HookMode.Snapshot,
+                DateTimeOffset.UtcNow,
+                Seq: 1,
+                NextCursor: null,
+                HasMore: false,
+                0,
+                new JsonObject { ["status"] = "ok" }));
+    }
+
     /// <summary>
     /// Провайдер, падающий в конструкторе (T157): так ведёт себя модуль, который не смог
     /// открыть свою БД при регистрации сервисов.
@@ -725,7 +786,8 @@ public sealed class HooksTests : PluginHostTestBase
 
     /// <summary>Провайдер-счётчик: тесты кэша видят, сколько раз его позвали.</summary>
     private sealed class CountingProvider : IHookProvider
-    {        private readonly HookMode _mode;
+    {
+        private readonly HookMode _mode;
         private readonly int _ttlMs;
 
         public CountingProvider(string hookName, HookMode mode, int ttlMs)
