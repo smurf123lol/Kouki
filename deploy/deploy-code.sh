@@ -13,7 +13,7 @@
 # Ловушка, из-за которой скрипт отказывается работать: `rsync --delete` сносит
 # приложение, если источник и цель не выровнены. Поэтому до rsync проверяются
 # маркеры в каждом каталоге (`Kouki.Kagedama.Api.dll`, `Kouki.Kagedama.Mcp.dll`), форма деплоя
-# (self-contained и наличие нативок sherpa) и то, что ни один из путей не лежит
+# (self-contained) и то, что ни один из путей не лежит
 # внутри другого. Перед заменой файлов делается копия в `<каталог>.prev`, и при
 # провале health или смоука прод возвращается на неё автоматически — если копия
 # не отключена флагом `--no-backup` (тогда скрипт честно скажет, что отката нет).
@@ -34,7 +34,8 @@ usage() {
   --no-restart         не перезапускать сервисы (только файлы)
   --skip-smoke         не гонять deploy/smoke.sh после перезапуска
   --no-backup          не делать копию <каталог>.prev и, значит, откат
-  --allow-no-speech    разрешить убрать распознавание речи из прода (обычно ошибка)
+  --allow-no-speech    устарел (T160): sherpa живёт в модуле `un`, в артефакте ядра его нет;
+                       флаг принимается для совместимости и ни на что не влияет
   --help               эта справка
 
 Требования: rsync, curl, `sudo -n kouki-admin` (restart-kouki, restart-bot, api-token).
@@ -100,7 +101,11 @@ MCP_DIR_REAL=$(cd "$MCP_DIR" 2>/dev/null && pwd -P || true)
 [ -n "$MCP_DIR_REAL" ] ||
     die "нет каталога MCP: $MCP_DIR (первый раз создайте: sudo install -d -o kouki -g kouki $MCP_DIR)"
 
-for name in Kouki.Kagedama.Api.dll appsettings.json wwwroot/app.js \
+# С T142 (модули отдельными репозиториями) веб-оболочка дашборда — `wwwroot/app.js` —
+# собирается в модуле `dashboard` и в артефакт ядра не входит. Проверяем то, что ядро
+# действительно публикует: хост, плагин-хост (загрузчик модулей), бота и MCP — тот же
+# список, что и в tools/publish-linux.sh (T160).
+for name in Kouki.Kagedama.Api.dll appsettings.json Kouki.PluginHost.dll \
             bot/Kouki.Kagedama.Bot.dll bot/appsettings.json \
             mcp/Kouki.Kagedama.Mcp.dll mcp/appsettings.json; do
     [ -e "$FROM/$name" ] || die "в артефакте нет $name — это не тот каталог (нужен корень артефакта publish/linux-x64)"
@@ -155,27 +160,20 @@ if [ "$mcp_target_self_contained" -ne "$mcp_artifact_self_contained" ]; then
     die "форма MCP не совпадает: в $MCP_DIR_REAL self-contained=$mcp_target_self_contained, а в артефакте mcp/ self-contained=$mcp_artifact_self_contained — пересоберите tools/publish-linux.sh"
 fi
 
-# Распознавание речи: без него /api/voice отвечает 503, поэтому потеря нативок sherpa
-# в проде — это ошибка, а не «уменьшили размер». Тот же флаг, что при публикации.
-has_native() {
-    find "$1" -type f -name "$2" -print -quit | grep -q .
-}
-
-missing_natives=()
-for native in libsherpa-onnx-c-api.so libonnxruntime.so; do
-    if has_native "$APP_DIR_REAL" "$native" && ! has_native "$FROM_REAL" "$native"; then
-        missing_natives+=("$native")
-    fi
-done
-if [ "${#missing_natives[@]}" -gt 0 ]; then
-    [ "$ALLOW_NO_SPEECH" -eq 1 ] || die "в проде есть ${missing_natives[*]}, а в артефакте нет: соберите без --no-speech (или --allow-no-speech, если распознавание убирается осознанно)"
-    echo "ВНИМАНИЕ: распознавание речи будет удалено из прода (--allow-no-speech)" >&2
+# Нативки sherpa-onnx больше не проверяются (T149/T160): слух и голос живут в модуле `un`,
+# ядро их не публикует и не использует. Если в проде остались старые .so от прежних
+# сборок, rsync --delete их уберёт — это ожидаемо, а не «потеря распознавания».
+# Флаг --allow-no-speech остался ради совместимости вызовов и ни на что не влияет.
+if [ "$ALLOW_NO_SPEECH" -eq 1 ]; then
+    echo "ВНИМАНИЕ: --allow-no-speech устарел (T160): sherpa живёт в модуле un, флаг игнорируется" >&2
 fi
 
 # Планируемые удаления: показываем до записи, чтобы --delete не был сюрпризом.
-# Считаем только API-каталог; bot/ и mcp/ исключены и обновляются своими rsync.
+# Считаем только API-каталог; bot/ и mcp/ исключены и обновляются своими rsync,
+# а `deploy/` (серверные скрипты, их нет в публикации) остаётся на месте — его ждёт
+# shara-snapshot.service.
 if ! rsync_dry="$(rsync -a --delete --dry-run --itemize-changes \
-        --exclude 'appsettings.Development.json' --exclude 'bot/' --exclude 'mcp/' \
+        --exclude 'appsettings.Development.json' --exclude 'bot/' --exclude 'mcp/' --exclude 'deploy/' \
         "$FROM_REAL"/ "$APP_DIR_REAL"/ 2>/dev/null)"; then
     # Ошибку rsync не глушим: «0 удалений» при сломанном rsync — ложь, за которой
     # легко не заметить, что --delete вот-вот снесёт файлы.
@@ -191,7 +189,7 @@ echo "rsync удалит файлов в API-каталоге: $planned_deletes 
 if [ "$DRY_RUN" -eq 1 ]; then
     echo "--- dry-run: API ---"
     rsync -a --delete --dry-run --itemize-changes \
-        --exclude 'appsettings.Development.json' --exclude 'bot/' --exclude 'mcp/' \
+        --exclude 'appsettings.Development.json' --exclude 'bot/' --exclude 'mcp/' --exclude 'deploy/' \
         "$FROM_REAL"/ "$APP_DIR_REAL"/
     echo "--- dry-run: bot ---"
     rsync -a --delete --dry-run --itemize-changes "$FROM_REAL/bot/" "$APP_DIR_REAL/bot/"
@@ -278,7 +276,7 @@ interrupted() {
 trap interrupted INT TERM HUP
 
 rsync -a --delete \
-    --exclude 'appsettings.Development.json' --exclude 'bot/' --exclude 'mcp/' \
+    --exclude 'appsettings.Development.json' --exclude 'bot/' --exclude 'mcp/' --exclude 'deploy/' \
     "$FROM_REAL"/ "$APP_DIR_REAL"/ || fail_after_change "rsync API завершился с ошибкой"
 rsync -a --delete "$FROM_REAL/bot/" "$APP_DIR_REAL/bot/" || fail_after_change "rsync бота завершился с ошибкой"
 rsync -a --delete "$FROM_REAL/mcp/" "$MCP_DIR_REAL"/ || fail_after_change "rsync MCP завершился с ошибкой"

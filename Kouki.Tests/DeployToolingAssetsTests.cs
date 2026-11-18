@@ -35,7 +35,7 @@ public sealed class DeployToolingAssetsTests
         Assert.DoesNotContain("KoukiEnableSherpa", script, StringComparison.Ordinal);
         Assert.DoesNotContain("--no-speech", script, StringComparison.Ordinal);
         Assert.Contains("libe_sqlite3", script, StringComparison.Ordinal);
-        Assert.Contains("wwwroot/app.js", script, StringComparison.Ordinal);
+        Assert.Contains("Kouki.PluginHost.dll", script, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -140,15 +140,56 @@ public sealed class DeployToolingAssetsTests
     }
 
     [Fact]
-    public void Deploy_refuses_to_mix_self_contained_framework_dependent_and_speech_shapes()
+    public void Deploy_checks_self_contained_shape_and_treats_speech_flag_as_deprecated()
     {
         var script = DeployCode();
 
         Assert.Contains("libcoreclr.so", script, StringComparison.Ordinal);
         Assert.Contains("self-contained", script, StringComparison.Ordinal);
         Assert.Contains("--framework-dependent", script, StringComparison.Ordinal);
-        Assert.Contains("libsherpa-onnx-c-api.so", script, StringComparison.Ordinal);
+        // T149: sherpa живёт в модуле `un`; ядро нативки не публикует, поэтому проверка
+        // «в проде были, в артефакте нет» снята (T160), а флаг принят как устаревший.
+        Assert.DoesNotContain("libsherpa-onnx-c-api.so", script, StringComparison.Ordinal);
         Assert.Contains("--allow-no-speech", script, StringComparison.Ordinal);
+        Assert.Contains("устарел (T160)", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Deploy_accepts_artifact_with_plugin_host_and_without_wwwroot_app_js()
+    {
+        // T160: артефакт после T142 не содержит wwwroot/app.js, но содержит
+        // Kouki.PluginHost.dll; деплой обязан принять его и не искать app.js.
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        string root = Directory.CreateTempSubdirectory("kouki-artifact-plugin-host-").FullName;
+        string artifact = Path.Combine(root, "artifact");
+        string app = Path.Combine(root, "app");
+        string mcp = Path.Combine(root, "mcp");
+        string stub = Path.Combine(root, "stub");
+        try
+        {
+            CreateDeployShape(artifact, app, mcp, stub);
+
+            var env = new Dictionary<string, string>
+            {
+                ["PATH"] = stub + ":" + (Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin:/bin"),
+            };
+            var result = RunBashWithEnv(
+                TestPaths.Path("deploy", "deploy-code.sh"), env,
+                "--from", artifact, "--app-dir", app, "--mcp-dir", mcp, "--dry-run");
+
+            Assert.Equal(0, result.Rc);
+            Assert.Contains("dry-run: ничего не изменено", result.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("wwwroot/app.js", result.Error, StringComparison.Ordinal);
+            Assert.DoesNotContain("sherpa", result.Error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]
@@ -173,6 +214,9 @@ public sealed class DeployToolingAssetsTests
         Assert.Contains("--exclude 'bot/'", script, StringComparison.Ordinal);
         Assert.Contains("--exclude 'mcp/'", script, StringComparison.Ordinal);
         Assert.Contains("--exclude 'appsettings.Development.json'", script, StringComparison.Ordinal);
+        // deploy/ — серверные скрипты (их нет в публикации): rsync --delete не должен их
+        // сносить, иначе перестанет работать shara-snapshot.service (T160).
+        Assert.Contains("--exclude 'deploy/'", script, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -502,7 +546,7 @@ public sealed class DeployToolingAssetsTests
     [Theory]
     [InlineData("Kouki.Kagedama.Api.dll")]
     [InlineData("appsettings.json")]
-    [InlineData("wwwroot/app.js")]
+    [InlineData("Kouki.PluginHost.dll")]
     [InlineData("bot/Kouki.Kagedama.Bot.dll")]
     [InlineData("bot/appsettings.json")]
     [InlineData("mcp/Kouki.Kagedama.Mcp.dll")]
@@ -1153,7 +1197,7 @@ public sealed class DeployToolingAssetsTests
     {
         foreach (var dir in new[]
                  {
-                     Path.Combine(artifact, "wwwroot"), Path.Combine(artifact, "bot"),
+                     Path.Combine(artifact, "bot"),
                      Path.Combine(artifact, "mcp"), Path.Combine(app, "bot"), mcp, stub,
                  })
         {
@@ -1162,16 +1206,20 @@ public sealed class DeployToolingAssetsTests
 
         File.WriteAllText(Path.Combine(artifact, "Kouki.Kagedama.Api.dll"), "NEW-API-CONTENT");
         File.WriteAllText(Path.Combine(artifact, "appsettings.json"), "{}");
-        File.WriteAllText(Path.Combine(artifact, "wwwroot", "app.js"), "x");
+        File.WriteAllText(Path.Combine(artifact, "Kouki.PluginHost.dll"), "NEW-PLUGIN-HOST");
+        // С T142 wwwroot/app.js собирается в модуле dashboard и в артефакт ядра не входит —
+        // деплой не должен его требовать (T160).
+        Assert.False(File.Exists(Path.Combine(artifact, "wwwroot", "app.js")));
         File.WriteAllText(Path.Combine(artifact, "bot", "Kouki.Kagedama.Bot.dll"), "NEW-BOT-CONTENT");
         File.WriteAllText(Path.Combine(artifact, "bot", "appsettings.json"), "{}");
         File.WriteAllText(Path.Combine(artifact, "mcp", "Kouki.Kagedama.Mcp.dll"), "NEW-MCP-CONTENT");
         File.WriteAllText(Path.Combine(artifact, "mcp", "appsettings.json"), "{}");
         File.WriteAllText(Path.Combine(artifact, "libcoreclr.so"), "x");
-        File.WriteAllText(Path.Combine(artifact, "libsherpa-onnx-c-api.so"), "x");
-        File.WriteAllText(Path.Combine(artifact, "libonnxruntime.so"), "x");
         File.WriteAllText(Path.Combine(app, "Kouki.Kagedama.Api.dll"), "OLD-API");
         File.WriteAllText(Path.Combine(app, "libcoreclr.so"), "OLD-RUNTIME");
+        // Остатки старых ASR-нативок в проде: с T149 слух в модуле `un`, ядро их больше
+        // не публикует, и rsync --delete уберёт их без отказа деплоя (T160).
+        File.WriteAllText(Path.Combine(app, "libonnxruntime.so"), "OLD-SHERPA-NATIVE");
         File.WriteAllText(Path.Combine(app, "bot", "Kouki.Kagedama.Bot.dll"), "OLD-BOT");
         File.WriteAllText(Path.Combine(mcp, "Kouki.Kagedama.Mcp.dll"), "OLD-MCP");
 
