@@ -15,7 +15,6 @@ Kouki — ядро голосового/текстового ассистент�
 ```
 Kouki.Shimi            — контракты окружения (файлы, терминал, состояние, речь)
 Kouki.Mugura           — команды: атрибуты, реестр, фабрика, диспетчер, роутеры
-Kouki.Un               — распознавание речи (sherpa-onnx, включается флагом сборки)
 Kouki.Adapters.Console — адаптеры окружения (консоль: файлы, терминал)
 Kouki.Yasabi           — понимание фразы: правила, журнал вердиктов, маршрут «интент → команда»
 Kouki.Kagedama.Contracts — интерфейсы данных и контракт модуля `IKoukiModule` (без `ProjectReference`; единственный пакет — DI.Abstractions для `ConfigureServices`)
@@ -28,13 +27,14 @@ Kouki.Kotae           — ответчик на вопросы (Gemini/OpenAI/di
 Kouki.Kagedama.Api / .Mcp / .Bot — хосты (composition root: `AddKoukiCore` + загрузка модулей)
 ```
 
-> Модули предметки (`tasks`, `reminders`, `questions`, `journal`, `dashboard`, `obsidian`, `telemetry`) — **вне этого
+> Модули предметки (`tasks`, `reminders`, `questions`, `journal`, `dashboard`, `obsidian`, `telemetry`, `un`) — **вне этого
 > репозитория**: отдельные репозитории в `../modules/kouki-module-<id>`. В графе ядра их нет; связь
 > односторонняя — модуль ссылается на библиотеки ядра, ядро на модуль — никогда.
+> Слух (`/api/transcribe`, `/api/speech`, sherpa-onnx) — модуль `un`, в ядре его нет (T149).
 
 Правила: `Contracts` не имеет `ProjectReference` (единственный пакет — `DI.Abstractions` для
 `ConfigureServices`); `Data` ссылается на `Contracts`; `Yasabi` — на `Contracts`, `Mugura` и
-`Shimi`; `Kagedama.Transport` — на `Contracts` и `Yasabi`; ядро (`Shimi`, `Mugura`, `Un`,
+`Shimi`; `Kagedama.Transport` — на `Contracts` и `Yasabi`; ядро (`Shimi`, `Mugura`,
 `Adapters.Console`, `PluginHost`) не знает про предметку. Модуль (`modules/kouki-module-<id>`)
 ссылается только на ядро: `Shimi`, `Mugura`, `Kouki.Kagedama.Contracts`, а при веб-эндпоинтах —
 ещё `PluginHost` (+ `FrameworkReference Microsoft.AspNetCore.App`); `tasks` дополнительно на
@@ -75,8 +75,8 @@ Kouki.Kagedama.Api / .Mcp / .Bot — хосты (composition root: `AddKoukiCore
 
 ## Плагин-модули (T139, T142)
 
-**Плагин-хост обязателен.** Ядро не содержит предметки: все семь модулей (tasks, reminders,
-questions, journal, dashboard, obsidian, telemetry) живут отдельными репозиториями в
+**Плагин-хост обязателен.** Ядро не содержит предметки: все восемь модулей (tasks, reminders,
+questions, journal, dashboard, obsidian, telemetry, un) живут отдельными репозиториями в
 `../modules/kouki-module-<id>` и грузятся `Kouki.PluginHost` из stage-каталога или
 `/opt/kouki/modules`. В `Kouki.slnx` и `Kouki.Tests` модулей нет — ядро собирается и тестируется
 **без них** (`dotnet build Kouki.slnx`, `dotnet test Kouki.Tests`).
@@ -118,7 +118,8 @@ questions, journal, dashboard, obsidian, telemetry) живут отдельны�
   shared-сборки ядра в stage не кладутся (берутся из default ALC). Деплой:
   `bash deploy/deploy-all-modules.sh [--keep-old]` (stage + `deploy-module.sh` для каждого
   модуля, хост перезапускается отдельно). Живой смоук — `Kouki__ModulesPath=<stage>`,
-  `Kouki__EnabledModules=tasks,reminders,questions,journal,dashboard,obsidian`.
+  `Kouki__EnabledModules=tasks,reminders,questions,journal,dashboard,obsidian,telemetry,un`.
+  Слух работоспособен только если stage собран с `--with-sherpa` (иначе модуль `un` отдаёт 503-заглушки).
 - Правки модуля — в репозитории модуля, коммит там же; `Kouki.slnx`, `Kouki.Tests` и ядро
   не трогаются. Сквозные тесты ядро+модули — в `../kouki-integration-tests`.
 - DI — общий контейнер: `ConfigureServices` идемпотентен, ядро не перекрывается (host wins);
@@ -156,7 +157,7 @@ questions, journal, dashboard, obsidian, telemetry) живут отдельны�
   `Kouki:PublicPaths`; не-`/api` (статика) открыта. `/api/hooks*` публичным не становится.
 - **`ICommandAccessPolicy` подключена** в Api/Mcp (`AddCommandGuards`): host вызывает всё,
   чужой модуль — только команды с `Public`, иначе `command_forbidden`; `Internal` наружу не светится.
-- **`SharedAssemblyPolicy`** держит общими `Kouki.Yasabi`, `Kouki.Un`, `Kouki.Kagedama.Transport`,
+- **`SharedAssemblyPolicy`** держит общими `Kouki.Yasabi`, `Kouki.Kagedama.Transport`,
   `Kouki.Kagedama.Data`, `Kouki.Kotae`, `Kouki.Kagedama`, `Kouki.Adapters.Console` — приватные
   копии в stage ломают DI, их быть не должно.
 - **Дубли имён команд** (между модулями или внутри модуля) → модуль `failed`
@@ -170,7 +171,8 @@ questions, journal, dashboard, obsidian, telemetry) живут отдельны�
 | новый модуль-плагин | свой репозиторий `../modules/kouki-module-<id>` (`IKoukiModule` + `entryType` в `module.json`), stage/deploy — `tools/stage-modules.sh`/`deploy/deploy-all-modules.sh`; в `Kouki.slnx`/`Kouki.Tests` не добавлять — инструкция `../kouki-knowledge/docs/modules/how-to-create.md` |
 | новый тип декоратора роутера (удалённый, с контекстами) | наследник `DelegatingRouter` в проекте-потребителе, не правка `StaticRouter` |
 | новый источник (телеграм, панель…) | `TaskSources` + валидация на границе |
-| HTTP-эндпоинт модуля (задачи/напоминания/вопросы/журнал) | в репо модуля: `src/Kouki.<Id>/Web/<Id>WebEndpoints.cs` (`MapEndpoints` из `IKoukiWebModule`); хост оставляет `/api/health`, `/api/command`, `/api/context`, `/api/classifiers`, `/api/speech`, `/api/transcribe`, `/api/firmware*` |
+| HTTP-эндпоинт модуля (задачи/напоминания/вопросы/журнал) | в репо модуля: `src/Kouki.<Id>/Web/<Id>WebEndpoints.cs` (`MapEndpoints` из `IKoukiWebModule`); хост оставляет `/api/health`, `/api/command`, `/api/context`, `/api/classifiers`, `/api/firmware*` |
+| слух: `/api/transcribe`, `/api/speech` (T149) | только в репо модуля `un`: `../modules/kouki-module-un/src/Kouki.Un/Web/SpeechWebEndpoints.cs`; сборка с `-p:KoukiEnableSherpa=true` (или `bash tools/stage-modules.sh --with-sherpa`), без пакета — 503-заглушки; запрос/ответ — типы модуля, доступность — `Shimi/ServiceAbstractions/ISpeechAvailability.cs` |
 | новый эндпоинт ядра | `Kouki.Kagedama.Api/Api/ApiEndpoints.cs` + DTO в `Kouki.Kagedama.Contracts/Api/ApiContracts.cs`; бизнес-логику — в модуль |
 | wake-телеметрия и аудит сэмплов (T145, T147) | только в репо модуля telemetry: `../modules/kouki-module-telemetry/src/Kouki.Telemetry/Web/WakeTelemetryWebEndpoints.cs` (`/api/v1/telemetry/*`, страница `/telemetry/review`); DTO и интерфейс `IWakeTelemetryStore` — тоже в модуле (`src/Kouki.Telemetry/WakeTelemetryContracts.cs`), в ядре wake-типов нет — старые таблицы `wake_*` в `kouki.sqlite` не читаются и не пишутся, их удаляют вручную |
 | статика дашборда | `../modules/kouki-module-dashboard/src/Kouki.Dashboard/wwwroot` |
@@ -191,6 +193,9 @@ questions, journal, dashboard, obsidian, telemetry) живут отдельны�
   на модуль-плагин: плагины грузятся `Kouki.PluginHost` из stage/`/opt/kouki/modules`.
 - Ссылаться из одного репозитория модуля на другой модуль: только ядро и `Contracts`.
 - Править модуль в `Kouki/` — его код живёт в `modules/kouki-module-<id>`.
+- Возвращать слух в ядро (T149): `/api/transcribe`, `/api/speech`, ссылки на `sherpa-onnx` и
+  сборка `-p:KoukiEnableSherpa` — только модуль `un`; ядро собирается без sherpa и отдаёт
+  эти маршруты лишь когда загружен модуль `un`.
 
 ## Гигиена файлов
 

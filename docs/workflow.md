@@ -151,7 +151,7 @@ cd ../_scratch/wt/kouki-t50-backup-timer && dotnet test Kouki.Tests/Kouki.Tests.
 - **Заметки** живут в `/srv/kouki-workspace/notes-updated` (и копия в
   `/srv/files/_kouki/notes-updated`). Двойного редактирования не держим: правит тот,
   кто делает задачу, второй читает.
-- **Тесты на Linux идут через `dotnet test`** (на 18.11.2026 после T145 П4 — 491 тест ядра, сквозные 249 и модули — в своих репозиториях;
+- **Тесты на Linux идут через `dotnet test`** (на 18.11.2026 после T149 — 475 тестов ядра, сквозные 252 и модули — в своих репозиториях, всего 219;
   было 445 после T94 фазы 2, `[Theory]` исполняются). Свой раннер `tools\test.ps1` нужен
   только на Windows, где `dotnet test` не может запуститься из-за песочницы.
 - **Разметка интентов — `tools/intents.sh` (сервер) и `tools/intents.ps1` (Windows)**:

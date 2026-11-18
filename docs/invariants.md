@@ -97,6 +97,6 @@
   чужой модуль — только `Public`, иначе `command_forbidden`.
 - **Модуль не ходит в предметные эндпоинты другого модуля.** Обмен — интерфейсы в
   `Contracts` и DI; данные наружу — хуком; параметризованное чтение/запись — командой.
-  `SharedAssemblyPolicy` держит общие сборки ядра (`Yasabi`, `Un`, `Kagedama.Transport`,
+  `SharedAssemblyPolicy` держит общие сборки ядра (`Yasabi`, `Kagedama.Transport`,
   `Kagedama.Data`, `Kotae`, `Kagedama`, `Adapters.Console`) в default ALC; дубль имени команды
   (между модулями или внутри модуля) — модуль `failed` `duplicate_command:<name>`, хост жив.

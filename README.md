@@ -12,7 +12,7 @@
 | --- | --- |
 | `Kouki.Mugura` | Ядро: `[Command]`, `CommandRegistry`, `ICommandFactory`, `ICommandValidator<T>`, `ICommandDispatcher`, `IRouter` / `StaticRouter` / `DelegatingRouter`. |
 | `Shimi` (сборка `Kouki.Shimi`) | Абстракции среды выполнения: `IFileSystem`, `ITextFileSystem`, `IJsonFileSystem`, `ITerminal`, `IStateStore`, `ITelemetryLogger`, `ISpeechTranscriber`, `IExecutionContext`, `IContextRegistry`. |
-| `Kouki.Un` | Слух: `ISpeechTranscriber` и `SherpaSpeechTranscriber` (sherpa-onnx, Whisper, офлайн) под флагом сборки; без флага — заглушка `UnavailableSpeechTranscriber`. |
+| Модуль `un` (внешний репозиторий `modules/kouki-module-un`) | Слух: `ISpeechTranscriber`/`SherpaSpeechTranscriber` (sherpa-onnx, Whisper, офлайн) и синтез; эндпоинты `/api/transcribe`, `/api/speech`. В ядре слуха нет (T149); сборка модуля — с пакетом sherpa (флаг указан в README модуля), без пакета — заглушки 503. |
 | `Kouki.Yasabi` | Понимание: правила интентов (`RuleIntentClassifier`), журнал low-confidence (`IClassificationJournal`), маршрут «фраза → команда» (`IIntentRouter`). |
 | `Kouki.Adapters.Console` | Консольные адаптеры (`ConsoleFileSystem`, `ConsoleTerminal`) и DI-расширение `AddConsoleAdapters()`. |
 | `Kouki.Kagedama` | Композиция хостов: `KoukiHosting` (`AddKoukiCore`/`InitializeKouki`), `KoukiPaths`, `Transport` (ApiMapping/Responses), `ConsoleContextBuilder`. Предметки не содержит, на модули не ссылается. |
@@ -80,8 +80,11 @@ curl -X POST http://localhost:5000/api/intake \
 `GET /api/audio/{id:guid}` (200 `audio/wav`, `Cache-Control: private, max-age=3600`;
 404 `{"error":"Записи нет."}`; путь берётся только из журнала и обязан лежать внутри
 `AudioDirectory`), `POST /api/classifications/{id}/label`,
-`GET /api/actions?taskId=&limit=`, `GET /api/context`, `POST /api/voice` (WAV, см. раздел «Голос»),
-`GET /api/classifiers`, `POST /api/classify` (сравнение роутеров), `POST /api/transcribe` (только WAV → текст).
+`GET /api/actions?taskId=&limit=`, `GET /api/context`, `GET /api/classifiers`,
+`POST /api/classify` (сравнение роутеров). Предметные эндпоинты (`/api/tasks*`, `/api/reminders*`,
+`/api/questions*`, `/api/intake`, журнал, статика дашборда) и `/api/hooks` отдают модули;
+приём WAV (`POST /api/voice`) — модуль `questions`, распознавание/синтез
+(`POST /api/transcribe`, `POST /api/speech`) — модуль `un` (см. раздел «Слух и голос»).
 Авторизация — `Authorization: Bearer <Kouki:Token>`; пустой токен **закрывает** API
 (открытый доступ только через `Kouki:AllowAnonymous`).
 
@@ -175,10 +178,10 @@ dsh plugin --profile kouki add E:\путь\к\Kouki\dsh-kouki
 
 Голосовая станция на ESP32-S3 живёт отдельным репозиторием — `kouki-station`
 (рядом с этим): прошивка ESP-IDF, запись WAV по кнопке, отправка на
-`POST /api/voice`. Здесь, на сервере, для неё уже есть всё: приём WAV,
-распознавание sherpa-onnx, интент, команды, журнал. Сквозная проверка голоса
-без платы — `tools/Kouki.SpeechLab` (`roundtrip` синтезирует фразу и прогоняет
-её через тот же распознаватель).
+`POST /api/voice` (эндпоинт модуля `questions` — приём WAV в разбор). На сервере для
+неё есть всё: приём WAV, распознавание sherpa-onnx (модуль `un`), интент, команды, журнал.
+Сквозная проверка голоса без платы — стенд `modules/kouki-module-un/tools/Kouki.SpeechLab`
+(`roundtrip` синтезирует фразу и прогоняет её через тот же распознаватель).
 
 **Проверено на живой плате:** прошивка собрана ESP-IDF 5.5.1, залита в
 `ESP32-S3-Touch-LCD-1.85C` (COM3), плата поднимает Wi-Fi и шлёт запись на
@@ -239,113 +242,37 @@ dotnet Kouki.Kagedama.Api/bin/Debug/net10.0/Kouki.Kagedama.Api.dll --urls http:/
 Тесты статики: `Kouki.Tests/DashboardAssetsTests.cs` — проверяют наличие файлов, дизайн-токены
 в CSS и то, что `app.js` не обращается к несуществующим `id`.
 
-## Голос (M4)
+## Слух и голос — модуль `un` (T149)
 
-`POST /api/voice` принимает WAV **целиком** (PCM 16 бит, моно, 16 кГц) — ровно в таком виде его
-отдаёт станция на ESP32-S3, поэтому серверу не нужен ни `multipart`, ни потоковый разбор.
-Ответ — тот же приём, что и у текста: распознанный текст, интент, команда и её результат.
+Распознавание (`sherpa-onnx` + Whisper, офлайн) и синтез речи вынесены из ядра в отдельный
+репозиторий `modules/kouki-module-un` (модуль `un`): в ядре нет ни проекта слуха,
+ни пакета sherpa-onnx, ни эндпоинтов `/api/transcribe` и `/api/speech`.
+Приём WAV «фраза → интент → команда» остался эндпоинтом модуля `questions` (`POST /api/voice`).
 
-```bash
-curl -X POST --data-binary "@phrase.wav" \
-     -H "Authorization: Bearer $KOUKI_TOKEN" \
-     -H "Content-Type: audio/wav" \
-     "http://127.0.0.1:5199/api/voice?source=station&intent=add_task"
-```
+Эндпоинты модуля `un` (включается `Kouki__EnabledModules=…,un`):
 
-Параметр `intent` — это **сессия**: станция сообщает, что пользователь открыл режим записи
-(`add_task`) или режим вопроса (`ask`), и фраза становится задачей/вопросом целиком, без попыток
-вырезать из неё «запиши задачу». Из фразы ничего не удаляется никогда: без подсказки её разбирает
-классификатор, а если он не уверен — фраза целиком уходит на разбор.
-`/api/intake` принимает то же самое полем `"intent"` в теле.
+- `POST /api/transcribe` — WAV целиком (PCM 16 бит, моно, 16 кГц) → `{transcript, confidence, durationSec}`;
+  400 пустое тело, 413 больше лимита `MaxVoiceBytes`/`MaxVoiceSeconds`, 415 не WAV/не тот формат,
+  422 речь не распознана, 503 слух не подключён.
+- `POST /api/speech` `{text, voice?}` → WAV PCM16 моно 16 кГц (`audio/wav`);
+  400 нет/пустой `text` или неизвестный голос, 503 синтез не подключён.
 
-Для `ask` приём сам создаёт задачу-запись (вопрос — это тоже история), а ответ команды кладёт
-в `tasks.meta.answer`: заменить заглушку на настоящий ответ можно, не меняя маршрут
-«вопрос → задача → ответ».
-
-Порядок внутри: сохранить аудио (если `StoreAudio`) → распознать (`ISpeechTranscriber`) →
-`TaskIntakeService.IntakeAsync(text, "voice", intentHint)` → запись в `actions` с длительностью.
-Порога на уверенность распознавания нет: sherpa-onnx вероятность не отдаёт, да и решать
-«на разбор или нет» должен классификатор интента — он отвечает за смысл фразы.
-Если модель всё же отдаст вероятность, она сохранится в `meta.asrConfidence` и в журнале,
-но на маршрут не повлияет.
-
-Ограничения и коды: `413` — больше `MaxVoiceBytes` (5 МБ) или дольше `MaxVoiceSeconds` (30 с),
-`415` — не WAV/PCM/16 кГц/моно, `422` — речь не распознана, `503` — распознавание не подключено.
-
-Распознавание — `sherpa-onnx` (Whisper, офлайн, без сети). Пакет `org.k2fsa.sherpa.onnx`
-подключается флагом, потому что тянет нативные библиотеки под каждую платформу:
+Модель распознавания грузится лениво при первой фразе: на старте `UnLifecycle` только проверяет
+каталоги (`SpeechModelCheck`) и пишет лог, а `lifecycle: running` в health означает
+«службы зарегистрированы», а не «модель в памяти». Без пакета sherpa (stage без
+`--with-sherpa`) оба эндпоинта отвечают 503-заглушкой — это штатный режим, а не ошибка старта.
 
 ```bash
-./scripts/fetch-asr-model.ps1                       # whisper-small в models/asr
-dotnet build -p:KoukiEnableSherpa=true              # сборка с распознаванием (restore + build одной командой)
-Kouki__SpeechModelDirectory=models/asr/sherpa-onnx-whisper-small \
-  dotnet Kouki.Kagedama.Api/bin/Debug/net10.0/Kouki.Kagedama.Api.dll --urls http://0.0.0.0:5199
+bash tools/stage-modules.sh --with-sherpa   # stage 8 модулей с пакетом sherpa и нативками
+bash deploy/deploy-all-modules.sh --keep-old
+# Kouki__EnabledModules=tasks,reminders,questions,journal,dashboard,obsidian,telemetry,un
 ```
 
-Без флага собирается заглушка `UnavailableSpeechTranscriber`: сервер стартует и работает,
-`/api/voice` отвечает `503` с текстом причины.
-
-### Синтез речи (`POST /api/speech`)
-
-`POST /api/speech` синтезирует текст в WAV PCM16 моно 16 кГц (формат для воспроизведения на станции):
-
-```bash
-curl -X POST "http://127.0.0.1:5199/api/speech" \
-     -H "Authorization: Bearer $KOUKI_TOKEN" \
-     -H "Content-Type: application/json" \
-     -d '{"text":"Задачи на сегодня выполнены","voice":"ru_RU-dmitri-medium"}' \
-     --output speech.wav
-```
-
-- `text` — обязателен (до 400 символов).
-- `voice` — необязателен. Если отсутствует, используется голос по умолчанию из `Kouki:SpeechVoice` (по умолчанию `ru_RU-dmitri-medium`).
-- При передаче `voice` имя валидируется (`[A-Za-z0-9._-]`, до 64 символов), сервер ищет подкаталог `vits-piper-<voice>` в `Kouki:SpeechVoiceDirectory`. Неизвестный голос возвращает `400` со списком доступных.
-- Каталоги моделей: `vits-piper-ru_RU-irina-medium`, `vits-piper-ru_RU-dmitri-medium`, `vits-piper-ru_RU-denis-medium`.
-- Модели кэшируются в памяти с LRU-вытеснением по `Kouki:SpeechMaxLoadedVoices` (дефолт `2`), модель по умолчанию не вытесняется.
-
-
-### Проверки речи без микрофона
-
-`tools/Kouki.SpeechLab` синтезирует русскую фразу, прогоняет её через тот же распознаватель,
-что стоит в сервере, и считает совпадение текста. Это проверка конвейера, а не замер качества:
-датасет для обучения так не собирают.
-
-```bash
-./scripts/fetch-tts-model.ps1                                     # голос ru_RU-irina в models/tts
-dotnet build tools/Kouki.SpeechLab -p:KoukiEnableSherpa=true
-
-# синтез → распознавание → сравнение
-dotnet tools/Kouki.SpeechLab/bin/Debug/net10.0/Kouki.SpeechLab.dll roundtrip "Запиши задачу купить хлеб"
-#   Сказали: «Запиши задачу купить хлеб»
-#   Услышали: «Запиши задачу купить хлеб.»
-#   Совпадение: 100 %
-
-# отдельно: WAV для /api/voice и распознавание готового файла
-dotnet .../Kouki.SpeechLab.dll say  "Покажи мои задачи" --out phrase.wav
-dotnet .../Kouki.SpeechLab.dll hear phrase.wav --lang ru
-dotnet .../Kouki.SpeechLab.dll dump Tts      # фактические сигнатуры sherpa-onnx
-```
-
-Флаг нужно передавать и `restore`, и `build` — проще одной командой, как выше: обычный
-`dotnet restore` без флага перезаписывает `project.assets.json`, и следующая сборка с флагом
-падает на «нет типа `OfflineRecognizer`».
-
-В архиве модели лежат обе версии графа (`small-encoder.onnx` и `small-encoder.int8.onnx`).
-По умолчанию берётся **int8**: втрое меньше по памяти и заметно быстрее на процессоре,
-а текст для короткой фразы тот же. Язык задаётся `Kouki__SpeechLanguage` (по умолчанию `ru`):
-на русской речи так и надо оставлять; для проверки на чужом языке поставьте `en`, иначе
-Whisper запишет английское в русской транслитерации.
-
-Проверено на живом сервере с `whisper-small` (int8, один CPU-поток):
-
-| Вход | Язык | Результат |
-| --- | --- | --- |
-| `test_wavs/0.wav` (6,6 с, английский) | `en` | `After early nightfall the yellow lamps would light up here and there the squalid quarter of the brothels.` — совпало с эталоном `trans.txt` |
-| тот же файл | `ru` | русская транслитерация («После недели спорта, зелые лампы выживали здесь и там…») — ожидаемо для чужого языка |
-| `test_wavs/8k.wav` (8 кГц) | — | `415` «Нужна частота 16000 Гц, а в файле 8000 Гц.» |
-| мусорные байты | — | `503` от заглушки (без флага) |
-
-Скорость: 6,6 с речи распознаются за 3,8–4,7 с, включая ленивую загрузку модели при первой фразе.
+Модели качаются скриптами `scripts/fetch-asr-model.ps1` и `scripts/fetch-tts-model.ps1` в
+`models/asr` и `models/tts`; каталоги и голос задаются `Kouki__Speech__*` (legacy — `Kouki__Speech*`).
+Ручной стенд «синтез → распознавание → сравнение» — `modules/kouki-module-un/tools/Kouki.SpeechLab`
+(`roundtrip`, `say`, `hear`, `dump`). Подробности — документация модуля `un` в банке знаний
+(`kouki-knowledge`, `docs/modules/un.md`).
 
 ## Сборка и тесты
 
