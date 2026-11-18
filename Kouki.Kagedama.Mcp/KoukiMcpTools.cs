@@ -65,10 +65,6 @@ public sealed class KoukiMcpTools
             "Показывает, в каком окружении исполняются команды: имя контекста и объявленные сервисы (файловая система, терминал, хранилище состояния).",
             Schema(Array.Empty<(string, string, string)>())),
         new McpToolDescriptor(
-            "kouki_telemetry",
-            "Показывает агрегированную телеметрию обращений к API (число запросов, ошибок, среднее время ответа, объём аудио) за окно в часах.",
-            Schema(new[] { ("hours", "integer", "Окно в часах, по умолчанию 24, диапазон 1…168.") })),
-        new McpToolDescriptor(
             "hooks_list",
             "Показывает хуки ядра: объявленные дескрипторы (имя, владелец, версия, режим, TTL, кто может читать). Данные хука не отдаются — только контракт.",
             Schema(Array.Empty<(string, string, string)>())),
@@ -187,7 +183,6 @@ public sealed class KoukiMcpTools
 
         JsonNode result = name switch
         {
-            "kouki_telemetry" or "list_telemetry" => await TelemetryAsync(args, cancellationToken).ConfigureAwait(false),
             "kouki_context" => Context(),
             "hooks_list" => HooksList(),
             "hook_read" => await ReadHookAsync(args, cancellationToken).ConfigureAwait(false),
@@ -317,17 +312,6 @@ public sealed class KoukiMcpTools
 
     private static string? OptionalString(JsonObject args, string name)
         => args[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
-
-    private async Task<JsonNode> TelemetryAsync(JsonObject args, CancellationToken cancellationToken)
-    {
-        int? hours = OptionalInt(args, "hours");
-
-        return await _router.RouteAsync(
-            "list_telemetry",
-            new JsonObject { ["hours"] = hours },
-            _contexts.GetDefaultContext(),
-            cancellationToken).ConfigureAwait(false);
-    }
 
     private static int? OptionalInt(JsonObject args, string name)
         => args[name] is JsonValue value && value.TryGetValue<int>(out int number) ? number : null;
