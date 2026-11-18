@@ -6,7 +6,8 @@ namespace Kouki.PluginHost;
 /// <remarks>
 /// <para>
 /// Общие сборки — контракты ядра и платформа: <c>Kouki.Shimi</c>, <c>Kouki.Mugura</c>,
-/// <c>Kouki.Kagedama.Contracts</c>, <c>Microsoft.Extensions.*</c>,
+/// <c>Kouki.Kagedama.Contracts</c>, <c>Kouki.PluginHost</c> (в нём <see cref="IKoukiWebModule"/>),
+/// <c>Microsoft.Extensions.*</c>,
 /// <c>Microsoft.AspNetCore.*</c>, <c>System.*</c>. Они обязаны быть одним типом в процессе,
 /// иначе контракт <see cref="Kouki.Kagedama.Contracts.Modules.IKoukiModule"/> из модуля
 /// не совпадёт с контрактом ядра и <c>Activate</c> упадёт.
@@ -25,6 +26,9 @@ public static class SharedAssemblyPolicy
         "Kouki.Shimi",
         "Kouki.Mugura",
         "Kouki.Kagedama.Contracts",
+        // Интерфейс веб-модуля живёт здесь: без shared-копии `is IKoukiWebModule` в хосте
+        // даст false, и MapEndpoints модуля молча не вызовется.
+        "Kouki.PluginHost",
         "netstandard",
         "mscorlib",
         "WindowsBase",

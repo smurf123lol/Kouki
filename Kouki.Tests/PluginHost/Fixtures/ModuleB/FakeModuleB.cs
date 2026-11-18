@@ -30,6 +30,35 @@ public sealed class FakeModuleB : IKoukiModule
     }
 }
 
+/// <summary>Модуль, чей ConfigureServices бросает: частичные регистрации не должны попасть в хост.</summary>
+public sealed class ThrowingModule : IKoukiModule
+{
+    /// <inheritdoc />
+    public string Id => "fake-throwing";
+
+    /// <inheritdoc />
+    public Version Version => new(1, 0, 0);
+
+    /// <inheritdoc />
+    public int ApiVersion => KoukiModuleContract.Version;
+
+    /// <inheritdoc />
+    public IReadOnlyCollection<System.Reflection.Assembly> CommandAssemblies { get; } =
+        new[] { typeof(ThrowingModule).Assembly };
+
+    /// <inheritdoc />
+    public void ConfigureServices(IServiceCollection services)
+    {
+        services.AddSingleton(new ThrowingModuleService());
+        throw new InvalidOperationException("Тестовый модуль падает в ConfigureServices.");
+    }
+}
+
+/// <summary>Маркерный сервис падающего модуля: в хосте его быть не должно.</summary>
+public sealed class ThrowingModuleService
+{
+}
+
 /// <summary>Аргументы команды модуля B.</summary>
 public sealed record ModuleBCommand : ICommand;
 

@@ -4,6 +4,9 @@ using Kouki.Mugura.Dispatcher;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.PluginHost;
 using Kouki.Shimi.Context;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kouki.Tests.PluginHost;
@@ -199,19 +202,134 @@ public class PluginLoaderTests : PluginHostTestBase
     }
 
     [Fact]
-    public void Duplicate_module_id_fails_second_module()
+    public void Duplicate_module_version_fails_second_catalog_entry()
     {
         ServiceCollection services = new();
         string root = CreateModulesRoot();
         StageModule(root, "fake-a", "1.0.0", "ModuleA", ModuleAFileName, ModuleAEntryType);
-        StageModule(root, "fake-a", "2.0.0", "ModuleB", ModuleBFileName, ModuleBEntryType);
+        // Второй каталог с тем же id и той же версией: версия уже занята — Failed, а не superseded.
+        StageModule(root, "fake-a-copy", "1.0.0", "ModuleA", ModuleAFileName, ModuleAEntryType,
+            manifest => manifest["id"] = "fake-a");
 
         ModulesReport report = LoadModules(services, root);
 
         Assert.Equal(2, report.Modules.Count);
-        Assert.Equal(ModuleLoadStatus.Loaded, report.Modules[0].Status);
-        Assert.Equal(ModuleLoadStatus.Failed, report.Modules[1].Status);
-        Assert.Contains("Дубликат id", report.Modules[1].Error);
+        ModuleInfo failed = Assert.Single(report.Modules, module => module.Status == ModuleLoadStatus.Failed);
+        Assert.Contains("Дубликат id", failed.Error);
+        Assert.Single(report.Modules, module => module.Status == ModuleLoadStatus.Loaded);
+    }
+
+    [Fact]
+    public void Missing_entry_assembly_fails_module_but_other_module_loads()
+    {
+        ServiceCollection services = new();
+        string root = CreateModulesRoot();
+        StageModule(root, "fake-a", "1.0.0", "ModuleA", ModuleAFileName, ModuleAEntryType,
+            manifest => manifest["entryAssembly"] = "no-such-file.dll");
+        StageModule(root, "fake-b", "1.0.0", "ModuleB", ModuleBFileName, ModuleBEntryType);
+
+        ModulesReport report = LoadModules(services, root);
+
+        Assert.Equal(2, report.Modules.Count);
+        ModuleInfo broken = Assert.Single(report.Modules, module => module.Id == "fake-a");
+        Assert.Equal(ModuleLoadStatus.Failed, broken.Status);
+        Assert.Contains("Входная сборка модуля не найдена", broken.Error);
+
+        ModuleInfo healthy = Assert.Single(report.Modules, module => module.Id == "fake-b");
+        Assert.Equal(ModuleLoadStatus.Loaded, healthy.Status);
+        Assert.True(report.HasFailures);
+    }
+
+    [Fact]
+    public void Disabled_module_does_not_reserve_id_for_enabled_same_id()
+    {
+        ServiceCollection services = new();
+        string root = CreateModulesRoot();
+        StageModule(root, "fake-a", "1.0.0", "ModuleA", ModuleAFileName, ModuleAEntryType,
+            manifest => manifest["enabled"] = false);
+        StageModule(root, "fake-a", "2.0.0", "ModuleA", ModuleAFileName, ModuleAEntryType);
+
+        ModulesReport report = LoadModules(services, root);
+
+        ModuleInfo loaded = Assert.Single(report.Modules, module => module.Status == ModuleLoadStatus.Loaded);
+        Assert.Equal(new Version(2, 0, 0), loaded.Version);
+        ModuleInfo skipped = Assert.Single(report.Modules, module => module.Status == ModuleLoadStatus.Skipped);
+        Assert.Equal(new Version(1, 0, 0), skipped.Version);
+        Assert.Contains("enabled: false", skipped.Error);
+    }
+
+    [Fact]
+    public void Newest_module_version_wins_and_older_is_superseded()
+    {
+        ServiceCollection services = new();
+        string root = CreateModulesRoot();
+        StageModule(root, "fake-a", "1.0.0", "ModuleA", ModuleAFileName, ModuleAEntryType);
+        StageModule(root, "fake-a", "2.0.0", "ModuleA", ModuleAFileName, ModuleAEntryType);
+
+        ModulesReport report = LoadModules(services, root);
+
+        ModuleInfo loaded = Assert.Single(report.Modules, module => module.Status == ModuleLoadStatus.Loaded);
+        Assert.Equal(new Version(2, 0, 0), loaded.Version);
+        ModuleInfo superseded = Assert.Single(report.Modules, module => module.Status == ModuleLoadStatus.Skipped);
+        Assert.Equal(new Version(1, 0, 0), superseded.Version);
+        Assert.Contains("superseded by 2.0.0", superseded.Error);
+        Assert.False(report.HasFailures);
+    }
+
+    [Fact]
+    public void Enabled_modules_pin_selects_exact_version()
+    {
+        ServiceCollection services = new();
+        string root = CreateModulesRoot();
+        StageModule(root, "fake-a", "1.0.0", "ModuleA", ModuleAFileName, ModuleAEntryType);
+        StageModule(root, "fake-a", "2.0.0", "ModuleA", ModuleAFileName, ModuleAEntryType);
+
+        ModulesReport report = LoadModules(services, root, new[] { "fake-a@1.0.0" });
+
+        ModuleInfo loaded = Assert.Single(report.Modules, module => module.Status == ModuleLoadStatus.Loaded);
+        Assert.Equal(new Version(1, 0, 0), loaded.Version);
+        ModuleInfo superseded = Assert.Single(report.Modules, module => module.Status == ModuleLoadStatus.Skipped);
+        Assert.Equal(new Version(2, 0, 0), superseded.Version);
+        Assert.Contains("superseded by 1.0.0", superseded.Error);
+    }
+
+    [Fact]
+    public void Throwing_configure_services_is_atomic()
+    {
+        ServiceCollection services = new();
+        int before = services.Count;
+        string root = CreateModulesRoot();
+        StageModule(root, "fake-throwing", "1.0.0", "ModuleB", ModuleBFileName, ThrowingModuleEntryType);
+
+        ModulesReport report = LoadModules(services, root);
+
+        ModuleInfo module = Assert.Single(report.Modules);
+        Assert.Equal(ModuleLoadStatus.Failed, module.Status);
+        Assert.Contains("ConfigureServices", module.Error);
+
+        // Атомарность: частичная регистрация падающего модуля не утекла в хост.
+        Assert.Equal(before, services.Count);
+        Assert.DoesNotContain(services, descriptor =>
+            descriptor.ServiceType.FullName == "Kouki.Tests.PluginHost.Fixtures.ModuleB.ThrowingModuleService");
+    }
+
+    [Fact]
+    public void Web_module_is_shared_and_maps_endpoints()
+    {
+        ServiceCollection services = new();
+        string root = CreateModulesRoot();
+        StageModule(root, "fake-web", "1.0.0", "WebModule", WebModuleFileName, WebModuleEntryType);
+
+        ModulesReport report = LoadModules(services, root);
+
+        ModuleInfo info = Assert.Single(report.Modules);
+        Assert.Equal(ModuleLoadStatus.Loaded, info.Status);
+
+        // D1: IKoukiWebModule должен быть типом хоста, иначе это чужая копия интерфейса.
+        IKoukiWebModule webModule = Assert.IsAssignableFrom<IKoukiWebModule>(info.Module);
+        TestEndpointRouteBuilder endpoints = new();
+        webModule.MapEndpoints(endpoints);
+        Assert.Single(endpoints.DataSources);
     }
 
     [Fact]
@@ -266,9 +384,18 @@ public class PluginLoaderTests : PluginHostTestBase
         Assert.DoesNotContain(report.McpTools, descriptor => descriptor.Name == "fixture_internal");
     }
 
+    private sealed class TestEndpointRouteBuilder : IEndpointRouteBuilder
+    {
+        public IServiceProvider ServiceProvider => throw new NotSupportedException();
+
+        public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
+
+        public IApplicationBuilder CreateApplicationBuilder() => throw new NotSupportedException();
+    }
+
     private static async Task<JsonNode> RouteAsync(IServiceProvider provider, string command, IExecutionContext? context = null)
     {
-        IRouter router = provider.GetRequiredService<IRouter>();
+        Kouki.Mugura.Dispatcher.IRouter router = provider.GetRequiredService<Kouki.Mugura.Dispatcher.IRouter>();
         // Контекст передаём явно: без IContextRegistry роутер не может взять контекст по умолчанию.
         return await router.RouteAsync(command, new JsonObject(), context ?? TestHost.Context("plugin-host-test"));
     }

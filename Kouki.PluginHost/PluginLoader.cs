@@ -18,6 +18,21 @@ namespace Kouki.PluginHost;
 /// чтобы health-эндпоинт хоста показал её человеку.
 /// </para>
 /// <para>
+/// Раскладка каталога — <c>&lt;ModulesPath&gt;/&lt;id&gt;/&lt;version&gt;/module.json</c>.
+/// Модуль может быть выложен несколькими версиями: загружается самая старшая
+/// (с версией из манифеста, а не из числа), остальные версии того же id
+/// помечаются <see cref="ModuleLoadStatus.Skipped"/> с причиной
+/// «superseded by &lt;version&gt;». Белый список хоста
+/// (<see cref="PluginLoaderOptions.EnabledModules"/>) понимает и <c>id</c>
+/// (последняя версия), и <c>id@1.2.3</c> (точная версия). Отключённый модуль
+/// id не бронирует: включённая версия того же id загрузится.
+/// </para>
+/// <para>
+/// <see cref="IKoukiModule.ConfigureServices"/> вызывается на временной
+/// <see cref="ServiceCollection"/>: если модуль бросил исключение, его частичные
+/// регистрации не попадают в контейнер хоста.
+/// </para>
+/// <para>
 /// Загрузчик ничего не знает о конкретных модулях: он читает <c>module.json</c>,
 /// создаёт контекст загрузки, вызывает <see cref="IKoukiModule.ConfigureServices"/>
 /// и отдаёт хосту отчёт со сборками команд, MCP-инструментами и картой
@@ -71,24 +86,78 @@ public sealed class PluginLoader
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToArray();
 
-        HashSet<string> seenIds = new(StringComparer.Ordinal);
+        List<ModuleCandidate> candidates = new();
         foreach (string manifestPath in manifests)
         {
-            string fallbackId = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(manifestPath)) ?? string.Empty);
-            ModuleInfo info = LoadSingle(services, manifestPath, fallbackId, seenIds);
-            modules.Add(info);
+            ModuleCandidate? candidate = ReadCandidate(manifestPath, modules);
+            if (candidate is not null)
+            {
+                candidates.Add(candidate);
+            }
+        }
+
+        // Отключённые и не прошедшие белый список модули отсеиваются до бронирования id:
+        // отключённая версия не должна мешать загрузке включённой версии того же id.
+        List<ModuleCandidate> eligible = new();
+        foreach (ModuleCandidate candidate in candidates)
+        {
+            if (!candidate.Manifest.Enabled)
+            {
+                _logger?.LogInformation(
+                    "Модуль {Id} {Version} пропущен: enabled: false.", candidate.Id, candidate.Version);
+                modules.Add(Skipped(candidate, "Модуль отключён в module.json (enabled: false)."));
+                continue;
+            }
+
+            if (!IsAllowedByEnabledModules(candidate.Id, candidate.Version))
+            {
+                _logger?.LogInformation(
+                    "Модуль {Id} {Version} пропущен: не входит в EnabledModules.", candidate.Id, candidate.Version);
+                modules.Add(Skipped(candidate, "Модуль не входит в EnabledModules хоста."));
+                continue;
+            }
+
+            eligible.Add(candidate);
+        }
+
+        // Один id — одна загруженная версия: самая старшая, либо точный пин id@version.
+        foreach (IGrouping<string, ModuleCandidate> group in eligible
+                     .GroupBy(candidate => candidate.Id, StringComparer.Ordinal)
+                     .OrderBy(group => group.Key, StringComparer.Ordinal))
+        {
+            ModuleCandidate[] versions = group.OrderByDescending(candidate => candidate.Version).ToArray();
+            ModuleCandidate winner = SelectWinner(group.Key, versions);
+
+            foreach (ModuleCandidate candidate in versions)
+            {
+                if (ReferenceEquals(candidate, winner))
+                {
+                    continue;
+                }
+
+                if (candidate.Version == winner.Version)
+                {
+                    modules.Add(Failed(candidate,
+                        $"Дубликат id модуля '{candidate.Id}': версия {candidate.Version} уже занята другим каталогом."));
+                    continue;
+                }
+
+                modules.Add(Skipped(candidate,
+                    $"superseded by {winner.Version}: загружается версия {winner.Version}."));
+            }
+
+            modules.Add(LoadCandidate(services, winner));
         }
 
         return new ModulesReport(modules);
     }
 
-    private ModuleInfo LoadSingle(
-        IServiceCollection services,
-        string manifestPath,
-        string fallbackId,
-        HashSet<string> seenIds)
+    /// <summary>Читает и валидирует манифест; ошибки складывает в <paramref name="failures"/>.</summary>
+    private ModuleCandidate? ReadCandidate(string manifestPath, List<ModuleInfo> failures)
     {
         string moduleDirectory = Path.GetDirectoryName(manifestPath) ?? string.Empty;
+        string fallbackId = Path.GetFileName(
+            Path.GetDirectoryName(Path.GetDirectoryName(manifestPath)) ?? string.Empty);
 
         ModuleManifest? manifest;
         try
@@ -97,96 +166,164 @@ public sealed class PluginLoader
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
-            return Failed(fallbackId, null, $"module.json не читается как JSON: {exception.Message}");
+            failures.Add(Failed(fallbackId, null, $"module.json не читается как JSON: {exception.Message}"));
+            return null;
         }
 
         if (manifest is null)
         {
-            return Failed(fallbackId, null, "module.json пуст: ожидался объект манифеста.");
+            failures.Add(Failed(fallbackId, null, "module.json пуст: ожидался объект манифеста."));
+            return null;
         }
 
         string id = manifest.Id?.Trim() ?? string.Empty;
         if (id.Length == 0)
         {
-            return Failed(fallbackId, null, "module.json: не задан id.");
+            failures.Add(Failed(fallbackId, null, "module.json: не задан id."));
+            return null;
         }
 
         if (!Regex.IsMatch(id, KoukiModuleContract.IdPattern, RegexOptions.CultureInvariant))
         {
-            return Failed(id, null, $"Недопустимый id модуля '{id}': ожидается шаблон {KoukiModuleContract.IdPattern}.");
-        }
-
-        if (!seenIds.Add(id))
-        {
-            return Failed(id, null, $"Дубликат id модуля '{id}': такой модуль уже встретился в каталоге.");
+            failures.Add(Failed(id, null,
+                $"Недопустимый id модуля '{id}': ожидается шаблон {KoukiModuleContract.IdPattern}."));
+            return null;
         }
 
         if (!Version.TryParse(manifest.Version, out Version? version))
         {
-            return Failed(id, null, $"module.json: version '{manifest.Version}' не разбирается как System.Version.");
+            failures.Add(Failed(id, null,
+                $"module.json: version '{manifest.Version}' не разбирается как System.Version."));
+            return null;
         }
 
         if (manifest.ApiVersion != KoukiModuleContract.Version)
         {
-            return Failed(
-                id,
-                version,
-                $"Несовместимая версия контракта модуля: apiVersion {manifest.ApiVersion}, хост поддерживает {KoukiModuleContract.Version}.");
+            failures.Add(Failed(id, version,
+                $"Несовместимая версия контракта модуля: apiVersion {manifest.ApiVersion}, хост поддерживает {KoukiModuleContract.Version}."));
+            return null;
         }
 
         if (!ModuleSurfacePolicy.TryParse(manifest.Surfaces, out CommandSurfaces surfaces, out string? surfacesError))
         {
-            return Failed(id, version, surfacesError!);
+            failures.Add(Failed(id, version, surfacesError!));
+            return null;
         }
 
         CommandSurfaces? manifestSurfaces = manifest.Surfaces is null ? null : surfaces;
+        return new ModuleCandidate(id, version, moduleDirectory, manifest, surfaces, manifestSurfaces);
+    }
 
-        if (!manifest.Enabled)
+    /// <summary>Проверяет модуль по белому списку хоста: <c>id</c> или <c>id@version</c>.</summary>
+    private bool IsAllowedByEnabledModules(string id, Version version)
+    {
+        if (_options.EnabledModules.Count == 0)
         {
-            _logger?.LogInformation("Модуль {Id} {Version} пропущен: enabled: false.", id, version);
-            return Skipped(id, version, surfaces, "Модуль отключён в module.json (enabled: false).");
+            return true;
         }
 
-        if (_options.EnabledModules.Count > 0 && !_options.EnabledModules.Contains(id, StringComparer.Ordinal))
+        foreach (string? raw in _options.EnabledModules)
         {
-            _logger?.LogInformation("Модуль {Id} {Version} пропущен: не входит в EnabledModules.", id, version);
-            return Skipped(id, version, surfaces, "Модуль не входит в EnabledModules хоста.");
+            string entry = raw?.Trim() ?? string.Empty;
+            if (entry.Length == 0)
+            {
+                continue;
+            }
+
+            if (string.Equals(entry, id, StringComparison.Ordinal) ||
+                string.Equals(entry, $"{id}@{version}", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            // Для id есть точный пин: версия выбирается ниже, остальные версии получат
+            // «superseded by <pin>», а не «не входит в EnabledModules».
+            if (entry.StartsWith($"{id}@", StringComparison.Ordinal))
+            {
+                return true;
+            }
         }
+
+        return false;
+    }
+
+    /// <summary>Выбирает версию: точный пин из белого списка, иначе самую старшую.</summary>
+    private ModuleCandidate SelectWinner(string id, ModuleCandidate[] versions)
+    {
+        ModuleCandidate? pinned = null;
+        foreach (ModuleCandidate candidate in versions)
+        {
+            if (!IsVersionPinned(id, candidate.Version))
+            {
+                continue;
+            }
+
+            if (pinned is null || candidate.Version > pinned.Version)
+            {
+                pinned = candidate;
+            }
+        }
+
+        return pinned ?? versions[0];
+    }
+
+    /// <summary>Есть ли в белом списке точный пин <c>id@version</c>.</summary>
+    private bool IsVersionPinned(string id, Version version)
+    {
+        foreach (string? raw in _options.EnabledModules)
+        {
+            if (string.Equals(raw?.Trim(), $"{id}@{version}", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Загружает выбранную версию модуля.</summary>
+    private ModuleInfo LoadCandidate(IServiceCollection services, ModuleCandidate candidate)
+    {
+        string id = candidate.Id;
+        Version version = candidate.Version;
+        ModuleManifest manifest = candidate.Manifest;
+        string moduleDirectory = candidate.ModuleDirectory;
 
         if (string.IsNullOrWhiteSpace(manifest.EntryAssembly))
         {
-            return Failed(id, version, "module.json: не задан entryAssembly.");
+            return Failed(candidate, "module.json: не задан entryAssembly.");
         }
 
         if (manifest.EntryAssembly != Path.GetFileName(manifest.EntryAssembly))
         {
-            return Failed(id, version, $"module.json: entryAssembly '{manifest.EntryAssembly}' должен быть именем файла без каталогов.");
+            return Failed(candidate,
+                $"module.json: entryAssembly '{manifest.EntryAssembly}' должен быть именем файла без каталогов.");
         }
 
-        string entryAssemblyPath = Path.GetFullPath(Path.Combine(moduleDirectory, manifest.EntryAssembly));
+        string entryAssemblyPath = Path.GetFullPath(Path.Combine(moduleDirectory, manifest.EntryAssembly!));
         if (!File.Exists(entryAssemblyPath))
         {
-            return Failed(id, version, $"Входная сборка модуля не найдена: {entryAssemblyPath}.");
+            return Failed(candidate, $"Входная сборка модуля не найдена: {entryAssemblyPath}.");
         }
 
         if (string.IsNullOrWhiteSpace(manifest.EntryType))
         {
-            return Failed(id, version, "module.json: не задан entryType.");
+            return Failed(candidate, "module.json: не задан entryType.");
         }
 
         try
         {
             ModuleLoadContext context = new(id, entryAssemblyPath);
             Assembly assembly = context.LoadFromAssemblyPath(entryAssemblyPath);
-            Type? entryType = assembly.GetType(manifest.EntryType, throwOnError: false);
+            Type? entryType = assembly.GetType(manifest.EntryType!, throwOnError: false);
             if (entryType is null)
             {
-                return Failed(id, version, $"Тип входа не найден в сборке модуля: {manifest.EntryType}.");
+                return Failed(candidate, $"Тип входа не найден в сборке модуля: {manifest.EntryType}.");
             }
 
             if (!typeof(IKoukiModule).IsAssignableFrom(entryType))
             {
-                return Failed(id, version, $"Тип входа не реализует IKoukiModule: {manifest.EntryType}.");
+                return Failed(candidate, $"Тип входа не реализует IKoukiModule: {manifest.EntryType}.");
             }
 
             IKoukiModule module;
@@ -196,53 +333,56 @@ public sealed class PluginLoader
             }
             catch (Exception exception)
             {
-                return Failed(
-                    id,
-                    version,
+                return Failed(candidate,
                     $"Не удалось создать экземпляр модуля: {exception.GetType().Name}: {exception.Message}");
             }
 
             if (module.ApiVersion != KoukiModuleContract.Version)
             {
-                return Failed(
-                    id,
-                    version,
+                return Failed(candidate,
                     $"Модуль объявляет ApiVersion {module.ApiVersion}, хост поддерживает {KoukiModuleContract.Version}.");
             }
 
             if (!string.Equals(module.Id, id, StringComparison.Ordinal))
             {
-                return Failed(id, version, $"Модуль объявляет id '{module.Id}', а module.json — '{id}'.");
+                return Failed(candidate, $"Модуль объявляет id '{module.Id}', а module.json — '{id}'.");
             }
 
             if (module.CommandAssemblies is null)
             {
-                return Failed(id, version, "Модуль вернул null вместо CommandAssemblies.");
+                return Failed(candidate, "Модуль вернул null вместо CommandAssemblies.");
             }
 
+            // Атомарность: модуль конфигурирует временную коллекцию, в хост переносим только успех.
+            ServiceCollection staging = new();
             try
             {
-                module.ConfigureServices(services);
+                module.ConfigureServices(staging);
             }
             catch (Exception exception)
             {
-                return Failed(
-                    id,
-                    version,
+                return Failed(candidate,
                     $"ConfigureServices модуля упал: {exception.GetType().Name}: {exception.Message}");
             }
 
+            foreach (ServiceDescriptor descriptor in staging)
+            {
+                services.Add(descriptor);
+            }
+
             _logger?.LogInformation("Модуль {Id} {Version} загружен из {Path}.", id, version, entryAssemblyPath);
-            return new ModuleInfo(id, version, ModuleLoadStatus.Loaded, null, module, entryAssemblyPath, manifestSurfaces);
+            return new ModuleInfo(
+                id, version, ModuleLoadStatus.Loaded, null, module, entryAssemblyPath, candidate.ManifestSurfaces);
         }
         catch (Exception exception)
         {
-            return Failed(
-                id,
-                version,
+            return Failed(candidate,
                 $"Не удалось загрузить входную сборку модуля: {exception.GetType().Name}: {exception.Message}");
         }
     }
+
+    private ModuleInfo Failed(ModuleCandidate candidate, string error)
+        => Failed(candidate.Id, candidate.Version, error);
 
     private ModuleInfo Failed(string id, Version? version, string error)
     {
@@ -250,6 +390,16 @@ public sealed class PluginLoader
         return new ModuleInfo(id, version, ModuleLoadStatus.Failed, error, null, null, null);
     }
 
-    private ModuleInfo Skipped(string id, Version? version, CommandSurfaces surfaces, string reason)
-        => new(id, version, ModuleLoadStatus.Skipped, reason, null, null, surfaces);
+    private ModuleInfo Skipped(ModuleCandidate candidate, string reason)
+        => new(candidate.Id, candidate.Version, ModuleLoadStatus.Skipped, reason, null, null,
+            candidate.ManifestSurfaces);
+
+    /// <summary>Разобранный кандидат на загрузку (ещё до выбора версии).</summary>
+    private sealed record ModuleCandidate(
+        string Id,
+        Version Version,
+        string ModuleDirectory,
+        ModuleManifest Manifest,
+        CommandSurfaces Surfaces,
+        CommandSurfaces? ManifestSurfaces);
 }

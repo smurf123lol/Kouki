@@ -109,4 +109,25 @@ public class CommandSurfaceTests : PluginHostTestBase
         Assert.Throws<ArgumentException>(() => policy.IsCallable(CommandSurfaces.Public, " ", "fake-a"));
         Assert.Throws<ArgumentException>(() => policy.IsCallable(CommandSurfaces.Public, "fake-b", ""));
     }
+
+    [Fact]
+    public void Empty_manifest_surfaces_hide_all_declared_surfaces()
+    {
+        ServiceCollection services = new();
+        string root = CreateModulesRoot();
+        StageModule(root, "fake-a", "1.0.0", "ModuleA", ModuleAFileName, ModuleAEntryType,
+            manifest => manifest["surfaces"] = Array.Empty<string>());
+
+        ModulesReport report = LoadModules(services, root);
+
+        ModuleInfo info = Assert.Single(report.Modules);
+        Assert.Equal(ModuleLoadStatus.Loaded, info.Status);
+        Assert.Equal(CommandSurfaces.Internal, info.Surfaces);
+
+        var moduleAssembly = Assert.Single(info.Module!.CommandAssemblies);
+        CommandSurfaceInfo publicCommand = Assert.Single(
+            CommandSurfaceCatalog.Describe(moduleAssembly), command => command.CommandName == "fixture_public");
+        // "surfaces": [] — валидное fail-closed: манифест сужает объявленные поверхности до пустых.
+        Assert.Equal(CommandSurfaces.Internal, ModuleSurfacePolicy.Effective(publicCommand.Surfaces, info.Surfaces));
+    }
 }

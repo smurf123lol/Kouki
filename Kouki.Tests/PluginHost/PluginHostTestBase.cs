@@ -23,8 +23,17 @@ public abstract class PluginHostTestBase : IDisposable
     /// <summary>Имя сборки модуля A.</summary>
     protected const string ModuleAFileName = "Kouki.Tests.PluginHost.Fixtures.ModuleA.dll";
 
+    /// <summary>Строка точки входа веб-модуля.</summary>
+    protected const string WebModuleEntryType = "Kouki.Tests.PluginHost.Fixtures.WebModule.FakeWebModule";
+
+    /// <summary>Строка точки входа модуля с падающим ConfigureServices.</summary>
+    protected const string ThrowingModuleEntryType = "Kouki.Tests.PluginHost.Fixtures.ModuleB.ThrowingModule";
+
     /// <summary>Имя сборки модуля B.</summary>
     protected const string ModuleBFileName = "Kouki.Tests.PluginHost.Fixtures.ModuleB.dll";
+
+    /// <summary>Имя сборки веб-модуля.</summary>
+    protected const string WebModuleFileName = "Kouki.Tests.PluginHost.Fixtures.WebModule.dll";
 
     /// <summary>Хостовая версия зависимости (её же видит основной AssemblyLoadContext).</summary>
     protected static string HostDependencyVersion => DepMarker.Version;
