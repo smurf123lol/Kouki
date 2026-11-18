@@ -14,12 +14,14 @@ namespace Kouki.PluginHost;
 /// и до публикации эндпоинтов/команд/хуков/MCP-инструментов модулей: упавший или
 /// зависший на старте модуль помечается <see cref="ModuleLoadStatus.Failed"/> и в
 /// отчёт попадает причина <c>lifecycle_start: ...</c>; остальные модули продолжают
-/// стартовать.
+/// стартовать. Состояния <see cref="ModuleLifecycleState"/> пишутся в живой
+/// <see cref="ModulesReport"/> и видны в health и хуке <c>modules.info</c>.
 /// </para>
 /// <para>
 /// Реализации <see cref="IModuleLifecycle"/> берутся с entry-класса модуля и/или
 /// из DI по ключу = id модуля (загрузчик переносит их keyed). Модуль без
-/// реализации не требует действий и считается запущенным.
+/// реализации не требует действий: после старта он считается
+/// <see cref="ModuleLifecycleState.Running"/>, при остановке — <see cref="ModuleLifecycleState.Stopped"/>.
 /// </para>
 /// </remarks>
 public sealed class ModuleLifecycleHost
@@ -37,7 +39,7 @@ public sealed class ModuleLifecycleHost
     /// <summary>
     /// Создаёт оркестратор.
     /// </summary>
-    /// <param name="report">Живой отчёт модулей: сюда пишется статус failed.</param>
+    /// <param name="report">Живой отчёт модулей: сюда пишется статус failed и состояние lifecycle.</param>
     /// <param name="services">Провайдер хоста с keyed-регистрациями модулей.</param>
     /// <param name="timeout">Таймаут одного шага; <c>null</c> — <see cref="DefaultTimeout"/>.</param>
     /// <param name="logger">Логгер; ошибки остановки не пробрасываются, а логируются.</param>
@@ -83,8 +85,13 @@ public sealed class ModuleLifecycleHost
             IReadOnlyList<IModuleLifecycle> lifecycles = ResolveLifecycles(info);
             if (lifecycles.Count == 0)
             {
+                // Модулю нечего запускать: по контракту он считается работающим сразу.
+                _report.SetLifecycle(info.Id, ModuleLifecycleState.Running);
+                _started.Add(info.Id);
                 continue;
             }
+
+            _report.SetLifecycle(info.Id, ModuleLifecycleState.Starting);
 
             int startedCount = 0;
             bool failed = false;
@@ -97,6 +104,7 @@ public sealed class ModuleLifecycleHost
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
+                    _report.SetLifecycle(info.Id, ModuleLifecycleState.Pending);
                     throw;
                 }
                 catch (Exception exception)
@@ -128,6 +136,8 @@ public sealed class ModuleLifecycleHost
                 continue;
             }
 
+            _report.SetLifecycle(info.Id, ModuleLifecycleState.Running);
+
             for (int index = 0; index < startedCount; index++)
             {
                 _running.Add(new StartedLifecycle(info.Id, lifecycles[index]));
@@ -142,13 +152,43 @@ public sealed class ModuleLifecycleHost
     /// Ошибки логируются и не прерывают остановку остальных модулей.
     /// </summary>
     /// <param name="cancellationToken">Отмена хоста.</param>
+    /// <remarks>
+    /// Токен хоста может быть уже отменён (например, остановка по Ctrl+C пришла раньше,
+    /// чем начался <see cref="StopAllAsync"/>): гашение всё равно выполняется — с
+    /// независимым токеном и тем же таймаутом на шаг (N4 ревью T146 П1). Иначе
+    /// модули оставались бы неостановленными, а их ресурсы — занятыми.
+    /// </remarks>
     public async Task StopAllAsync(CancellationToken cancellationToken = default)
     {
-        for (int index = _running.Count - 1; index >= 0; index--)
+        CancellationToken effectiveToken = cancellationToken.IsCancellationRequested
+            ? CancellationToken.None
+            : cancellationToken;
+
+        string[] order = [.. _started];
+        for (int index = order.Length - 1; index >= 0; index--)
         {
-            StartedLifecycle entry = _running[index];
-            await SafeStopAsync(entry.ModuleId, entry.Lifecycle, cancellationToken)
-                .ConfigureAwait(false);
+            string moduleId = order[index];
+            ModuleLifecycleState current = _report.LifecycleOf(moduleId);
+            if (current is ModuleLifecycleState.Failed or ModuleLifecycleState.Stopped)
+            {
+                continue;
+            }
+
+            _report.SetLifecycle(moduleId, ModuleLifecycleState.Stopping);
+
+            for (int lifecycleIndex = _running.Count - 1; lifecycleIndex >= 0; lifecycleIndex--)
+            {
+                StartedLifecycle entry = _running[lifecycleIndex];
+                if (!string.Equals(entry.ModuleId, moduleId, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                await SafeStopAsync(entry.ModuleId, entry.Lifecycle, effectiveToken)
+                    .ConfigureAwait(false);
+            }
+
+            _report.SetLifecycle(moduleId, ModuleLifecycleState.Stopped);
         }
 
         _running.Clear();

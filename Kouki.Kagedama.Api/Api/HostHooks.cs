@@ -63,6 +63,9 @@ public static class HostHooks
             {
                 hash = (hash * 31) + module.Id.GetHashCode(StringComparison.Ordinal);
                 hash = (hash * 31) + (int)module.Status;
+                // T146: lifecycle входит в seq — иначе переход pending→running (и обратно)
+                // не менял бы ETag, и клиент до истечения ttl видел бы старое тело.
+                hash = (hash * 31) + (int)module.Lifecycle;
                 hash = (hash * 31) + (module.Error?.GetHashCode(StringComparison.Ordinal) ?? 0);
             }
 
@@ -131,6 +134,7 @@ public sealed class ModulesInfoHookProvider(ModulesReport report, TimeProvider t
                     _ => "skipped",
                 },
                 ["error"] = module.Error,
+                ["lifecycle"] = module.Lifecycle.ToWireName(),
             });
         }
 

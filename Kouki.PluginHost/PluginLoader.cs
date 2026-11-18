@@ -369,7 +369,8 @@ public sealed class PluginLoader
         // Коллекционные типы (IHookProvider, ICommandHandler<>, ICommandValidator<>)
         // копятся из всех модулей: иначе первый загруженный модуль занимал бы
         // ServiceType и провайдеры остальных терялись. IHostedService в модулях
-        // запрещён (см. ниже), поэтому коллекцией он не считается.
+        // запрещён (T146: модуль уходит в failed, вместо него — IModuleLifecycle),
+        // поэтому коллекцией он не считается.
         var hostTypes = new HashSet<Type>(services.Select(descriptor => descriptor.ServiceType));
         var appliedTypes = new HashSet<Type>();
         List<ModuleInfo> modules = _modules.ToList();
@@ -395,6 +396,7 @@ public sealed class PluginLoader
                     modules[index] = loaded.Info with
                     {
                         Status = ModuleLoadStatus.Failed,
+                        Lifecycle = ModuleLifecycleState.Failed,
                         Error = error,
                         Module = null,
                         EntryAssemblyPath = null,
@@ -418,6 +420,7 @@ public sealed class PluginLoader
                     modules[index] = loaded.Info with
                     {
                         Status = ModuleLoadStatus.Failed,
+                        Lifecycle = ModuleLifecycleState.Failed,
                         Error = error,
                         Module = null,
                         EntryAssemblyPath = null,
@@ -770,7 +773,10 @@ public sealed class PluginLoader
         {
             failures.Add(new ModuleInfo(
                 id, version, ModuleLoadStatus.Failed,
-                $"module.json: capabilities.db '{db}' — ожидается 'own' или 'none'.", null, null, null));
+                $"module.json: capabilities.db '{db}' — ожидается 'own' или 'none'.", null, null, null)
+                {
+                    Lifecycle = ModuleLifecycleState.Failed,
+                });
             return false;
         }
 
@@ -779,7 +785,10 @@ public sealed class PluginLoader
         {
             failures.Add(new ModuleInfo(
                 id, version, ModuleLoadStatus.Failed,
-                $"module.json: capabilities.auth '{auth}' — ожидается 'host', 'module' или 'none'.", null, null, null));
+                $"module.json: capabilities.auth '{auth}' — ожидается 'host', 'module' или 'none'.", null, null, null)
+                {
+                    Lifecycle = ModuleLifecycleState.Failed,
+                });
             return false;
         }
 
@@ -791,7 +800,10 @@ public sealed class PluginLoader
             {
                 failures.Add(new ModuleInfo(
                     id, version, ModuleLoadStatus.Failed,
-                    $"module.json: capabilities.hooks.provide '{raw}' вне пространства модуля '{id}'.", null, null, null));
+                    $"module.json: capabilities.hooks.provide '{raw}' вне пространства модуля '{id}'.", null, null, null)
+                {
+                    Lifecycle = ModuleLifecycleState.Failed,
+                });
                 return false;
             }
 
@@ -799,7 +811,10 @@ public sealed class PluginLoader
             {
                 failures.Add(new ModuleInfo(
                     id, version, ModuleLoadStatus.Failed,
-                    $"module.json: capabilities.hooks.provide повторяет хук '{name}'.", null, null, null));
+                    $"module.json: capabilities.hooks.provide повторяет хук '{name}'.", null, null, null)
+                {
+                    Lifecycle = ModuleLifecycleState.Failed,
+                });
                 return false;
             }
         }
@@ -810,7 +825,10 @@ public sealed class PluginLoader
             {
                 failures.Add(new ModuleInfo(
                     id, version, ModuleLoadStatus.Failed,
-                    "module.json: capabilities.hooks.read содержит пустое имя хука.", null, null, null));
+                    "module.json: capabilities.hooks.read содержит пустое имя хука.", null, null, null)
+                {
+                    Lifecycle = ModuleLifecycleState.Failed,
+                });
                 return false;
             }
         }
@@ -951,12 +969,18 @@ public sealed class PluginLoader
     private ModuleInfo Failed(string id, Version? version, string error)
     {
         _logger?.LogWarning("Модуль {Id} не загружен: {Error}", id, error);
-        return new ModuleInfo(id, version, ModuleLoadStatus.Failed, error, null, null, null);
+        return new ModuleInfo(id, version, ModuleLoadStatus.Failed, error, null, null, null)
+        {
+            Lifecycle = ModuleLifecycleState.Failed,
+        };
     }
 
     private ModuleInfo Skipped(ModuleCandidate candidate, string reason)
         => new(candidate.Id, candidate.Version, ModuleLoadStatus.Skipped, reason, null, null,
-            candidate.ManifestSurfaces);
+            candidate.ManifestSurfaces)
+        {
+            Lifecycle = ModuleLifecycleState.Stopped,
+        };
 
     /// <summary>Разобранный кандидат на загрузку (ещё до выбора версии).</summary>
     private sealed record ModuleCandidate(

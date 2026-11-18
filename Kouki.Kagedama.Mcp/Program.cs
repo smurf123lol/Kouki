@@ -80,11 +80,17 @@ string modulesPath = configuration[$"{section}:ModulesPath"] is { Length: > 0 } 
     ? configuredModulesPath
     : KoukiHostSettings.DefaultModulesPath;
 string[] enabledModules = configuration.GetSection($"{section}:EnabledModules").Get<string[]>() ?? Array.Empty<string>();
+int lifecycleTimeoutSeconds = int.TryParse(
+        configuration[$"{section}:ModulesLifecycleTimeoutSeconds"],
+        out int configuredLifecycleTimeout) && configuredLifecycleTimeout > 0
+    ? configuredLifecycleTimeout
+    : 30;
 
 PluginLoader pluginLoader = new(new PluginLoaderOptions
 {
     ModulesPath = modulesPath,
     EnabledModules = enabledModules,
+    LifecycleTimeoutSeconds = lifecycleTimeoutSeconds,
 });
 ModulesReport modulesReport = pluginLoader.Load();
 
@@ -137,6 +143,18 @@ ILogger logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("Kou
 logger.LogInformation("Kouki MCP: база данных {Path}", KoukiHosting.InitializeKouki(provider, "mcp"));
 
 McpSession session = provider.GetRequiredService<McpSession>();
+
+// Жизненный цикл модулей (T146): старт до первого JSON-RPC, остановка после закрытия stdin.
+ModuleLifecycleHost lifecycleHost = new(
+    modulesReport,
+    provider,
+    TimeSpan.FromSeconds(lifecycleTimeoutSeconds),
+    provider.GetService<ILogger<ModuleLifecycleHost>>());
+await lifecycleHost.StartAllAsync(CancellationToken.None);
+logger.LogInformation(
+    "Kouki MCP: жизненный цикл запущен у {Count} модулей: {Modules}",
+    lifecycleHost.StartedModuleIds.Count,
+    string.Join(", ", lifecycleHost.StartedModuleIds));
 logger.LogInformation("Kouki MCP: сервер готов, жду JSON-RPC в stdin");
 
 // Спецификация MCP: stdio — это UTF-8 без BOM и по одному сообщению в строке.
@@ -144,7 +162,15 @@ var utf8 = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 using var stdin = new StreamReader(Console.OpenStandardInput(), utf8);
 using var stdout = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = false, NewLine = "\n" };
 
-await session.RunAsync(stdin, stdout, CancellationToken.None);
+try
+{
+    await session.RunAsync(stdin, stdout, CancellationToken.None);
+}
+finally
+{
+    // Токена хоста здесь нет (stdio-сессия завершилась) — гасим с независимым токеном.
+    await lifecycleHost.StopAllAsync();
+}
 
 static string? FindArgument(string[] arguments, string name)
 {

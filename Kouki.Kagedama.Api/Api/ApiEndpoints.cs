@@ -47,6 +47,7 @@ public static class ApiEndpoints
                         id = module.Id,
                         version = module.Version?.ToString(),
                         status = module.Status.ToString().ToLowerInvariant(),
+                        lifecycle = module.Lifecycle.ToWireName(),
                         error = module.Error,
                     }).ToArray(),
             });

@@ -86,9 +86,17 @@ public sealed class ModulesReport
             .Select(module => module.Id)
             .ToArray();
 
-    /// <summary>Загруженные модули, отдающие хуки (<see cref="IHookModule"/>).</summary>
+    /// <summary>
+    /// Модули, отдающие хуки (<see cref="IHookModule"/>), включая упавшие.
+    /// </summary>
+    /// <remarks>
+    /// Упавший модуль остаётся в списке дескрипторов: клиент должен видеть, что хук
+    /// есть, но сейчас недоступен (T146 П2: чтение такого хука даёт
+    /// <c>hook_unavailable</c>, а не <c>hook_unknown</c>). Модуль без экземпляра
+    /// (упал на загрузке/ConfigureServices) дескрипторов не приносит.
+    /// </remarks>
     public IEnumerable<ModuleInfo> HookModules
-        => LoadedModules.Where(module => module.Module is IHookModule);
+        => _modules.Where(module => module.Module is IHookModule);
 
     /// <summary>Объявленные возможности модуля (T144); <c>null</c>, если манифест их не задавал.</summary>
     /// <param name="moduleId">Идентификатор модуля.</param>
@@ -101,7 +109,10 @@ public sealed class ModulesReport
         get
         {
             var owners = new Dictionary<Assembly, string>();
-            foreach (ModuleInfo module in LoadedModules)
+
+            // Сломанный модуль остаётся в карте владельцев: гейт команд обязан узнать,
+            // что команда принадлежит failed-модулю, и отказать, а не счесть её хостовой.
+            foreach (ModuleInfo module in _modules)
             {
                 if (module.Module is null)
                 {
@@ -172,6 +183,7 @@ public sealed class ModulesReport
             modules[index] = modules[index] with
             {
                 Status = ModuleLoadStatus.Failed,
+                Lifecycle = ModuleLifecycleState.Failed,
                 Error = error,
             };
         }
@@ -183,6 +195,41 @@ public sealed class ModulesReport
 
         _modules = modules;
     }
+
+    /// <summary>Меняет состояние жизненного цикла модуля (T146).</summary>
+    /// <param name="moduleId">Идентификатор модуля.</param>
+    /// <param name="lifecycle">Новое состояние.</param>
+    /// <exception cref="InvalidOperationException">Модуль не найден в отчёте.</exception>
+    public void SetLifecycle(string moduleId, ModuleLifecycleState lifecycle)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(moduleId);
+
+        ModuleInfo[] modules = [.. _modules];
+        bool found = false;
+        for (int index = 0; index < modules.Length; index++)
+        {
+            if (!string.Equals(modules[index].Id, moduleId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            found = true;
+            modules[index] = modules[index] with { Lifecycle = lifecycle };
+        }
+
+        if (!found)
+        {
+            throw new InvalidOperationException($"Модуль '{moduleId}' не найден в отчёте загрузки.");
+        }
+
+        _modules = modules;
+    }
+
+    /// <summary>Текущее состояние жизненного цикла модуля (T146).</summary>
+    /// <param name="moduleId">Идентификатор модуля.</param>
+    /// <returns>Состояние; <see cref="ModuleLifecycleState.Pending"/>, если модуля нет в отчёте.</returns>
+    public ModuleLifecycleState LifecycleOf(string moduleId)
+        => Find(moduleId)?.Lifecycle ?? ModuleLifecycleState.Pending;
 
     /// <summary>
     /// Заменяет список модулей: загрузчик сообщает, что часть модулей упала на

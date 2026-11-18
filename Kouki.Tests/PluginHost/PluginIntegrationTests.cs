@@ -132,9 +132,19 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
             Assert.Contains("\"id\":\"fake-web\"", health);
             Assert.Contains("\"status\":\"loaded\"", health);
 
+            // Состояние жизненного цикла (T146 П2) — в health рядом со статусом:
+            // упавший на старте модуль виден как failed. Старта тут не было,
+            // поэтому живой модуль остаётся pending до StartAllAsync.
+            Assert.Contains("\"lifecycle\":\"failed\"", health);
+            Assert.Contains("\"lifecycle\":\"pending\"", health);
+
             // Fail-closed на модуль: статус в отчёте, остальные модули не задеты.
             Assert.Equal(ModuleLoadStatus.Failed, report.Find("throwing-web")!.Status);
             Assert.Equal(ModuleLoadStatus.Loaded, report.Find("fake-web")!.Status);
+            Assert.Equal(
+                ModuleLifecycleState.Failed, report.LifecycleOf("throwing-web"));
+            Assert.Equal(
+                ModuleLifecycleState.Pending, report.LifecycleOf("fake-web"));
         }
         finally
         {

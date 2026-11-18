@@ -330,6 +330,18 @@ public sealed class HookRegistry : IHookRegistry
         EnsureReaderAllowed(descriptor, caller);
         ValidateQuery(descriptor, query);
 
+        // Модуль, упавший на жизненном цикле, не публикует данные: хук остаётся
+        // объявленным (реестр строится по отчёту), но чтение честно отвечает 503,
+        // а не отдаёт снимок полуработающего модуля.
+        ModuleInfo? ownerModule = _report.Find(descriptor.Owner);
+        if (ownerModule is { Status: ModuleLoadStatus.Failed })
+        {
+            throw new HookException(
+                HookErrorCodes.Unavailable,
+                $"Хук '{descriptor.Name}' недоступен: модуль '{descriptor.Owner}' в состоянии failed " +
+                $"({ownerModule.Error}).");
+        }
+
         int limit = Math.Clamp(query.Limit ?? descriptor.MaxLimit, 1, descriptor.MaxLimit);
         HookQuery effective = query with { Limit = limit };
         string cacheKey = string.Join(

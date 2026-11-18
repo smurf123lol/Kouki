@@ -36,6 +36,12 @@ public sealed class KoukiServerOptions
     public bool AllowAnonymous { get; set; }
 
     /// <summary>
+    /// Таймаут одного шага жизненного цикла модуля (<c>IModuleLifecycle</c>), секунды.
+    /// По умолчанию 30 с; настройка <c>Kouki:ModulesLifecycleTimeoutSeconds</c>.
+    /// </summary>
+    public int ModulesLifecycleTimeoutSeconds { get; set; } = 30;
+
+    /// <summary>
     /// Дополнительные пути API, доступные без токена (кроме всегда открытого <c>/api/health</c>).
     /// </summary>
     /// <remarks>

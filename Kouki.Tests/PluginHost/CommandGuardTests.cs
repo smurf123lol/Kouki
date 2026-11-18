@@ -173,6 +173,23 @@ public sealed class CommandGuardTests : PluginHostTestBase
         Assert.Equal("command_forbidden", payload["code"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task Commands_of_failed_module_are_forbidden_even_for_host()
+    {
+        using ServiceProvider provider = BuildGuardedHost(out ModulesReport report);
+
+        // Упавший на старте модуль остаётся владельцем сборок, но его команды не
+        // должны исполняться через /api/command и общий реестр (T146 П2).
+        report.MarkFailed("fake-a", "lifecycle_start: FixtureLifecycle: модуль не поднялся");
+
+        JsonNode result = await Router(provider).RouteAsync("fixture_internal", null);
+
+        JsonObject payload = Assert.IsType<JsonObject>(result);
+        Assert.Equal("command_forbidden", payload["code"]!.GetValue<string>());
+        Assert.Equal("fixture_internal", payload["command"]!.GetValue<string>());
+        Assert.Contains("failed", payload["error"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
     private ServiceProvider BuildGuardedHost(out ModulesReport report)
     {
         string root = CreateModulesRoot();
