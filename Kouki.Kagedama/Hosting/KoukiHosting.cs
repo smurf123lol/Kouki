@@ -36,6 +36,21 @@ public sealed record KoukiHostSettings
     /// </summary>
     public IReadOnlyList<Assembly> CommandAssemblies { get; init; } = Array.Empty<Assembly>();
 
+    /// <summary>Каталог модулей по умолчанию: раскладка <c>&lt;id&gt;/&lt;version&gt;/module.json</c>.</summary>
+    public const string DefaultModulesPath = "/opt/kouki/modules";
+
+    /// <summary>
+    /// Каталог модулей, которые хост загружает при старте. Хосты Kouki берут его из
+    /// секции <c>Kouki:ModulesPath</c>; отсутствие каталога — не ошибка (модулей нет).
+    /// </summary>
+    public string ModulesPath { get; init; } = DefaultModulesPath;
+
+    /// <summary>
+    /// Белый список модулей: <c>id</c> (последняя версия) или <c>id@1.2.3</c> (точная
+    /// версия). Пустой список — все модули с <c>enabled: true</c>.
+    /// </summary>
+    public IReadOnlyCollection<string> EnabledModules { get; init; } = Array.Empty<string>();
+
     /// <summary>Ответчик на вопросы; <c>null</c> или выключенный провайдер — команда <c>ask</c> отвечает заглушкой.</summary>
     public KotaeOptions? Answerer { get; init; }
 

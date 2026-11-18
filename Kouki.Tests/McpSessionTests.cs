@@ -106,7 +106,7 @@ public sealed class McpSessionTests : IDisposable
 
         Assert.Contains(tools, tool => tool!["name"]!.GetValue<string>() == "kouki_add_task");
         Assert.Contains(tools, tool => tool!["name"]!.GetValue<string>() == "kouki_task_history");
-        Assert.Equal(KoukiMcpTools.Tools.Count, tools.Count);
+        Assert.Equal(KoukiMcpTools.BuiltInTools.Count, tools.Count);
     }
 
     [Fact]

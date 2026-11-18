@@ -3,6 +3,7 @@ using Kouki.Kagedama.Contracts.Modules;
 using Kouki.PluginHost;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
 
@@ -44,7 +45,19 @@ public sealed class FakeWebModule : IKoukiWebModule
     private sealed class FixtureEndpointDataSource : EndpointDataSource
     {
         /// <inheritdoc />
-        public override IReadOnlyList<Endpoint> Endpoints => Array.Empty<Endpoint>();
+        public override IReadOnlyList<Endpoint> Endpoints { get; } = new Endpoint[]
+        {
+            new RouteEndpoint(
+                context =>
+                {
+                    context.Response.ContentType = "text/plain";
+                    return context.Response.WriteAsync("fake-web");
+                },
+                RoutePatternFactory.Parse("/fixture/web"),
+                order: 0,
+                new EndpointMetadataCollection(),
+                "fixture-web"),
+        };
 
         /// <inheritdoc />
         public override IChangeToken GetChangeToken() => new CancellationChangeToken(CancellationToken.None);

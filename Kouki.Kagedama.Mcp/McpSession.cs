@@ -199,7 +199,7 @@ public sealed class McpSession
             ? name
             : null;
 
-        if (string.IsNullOrWhiteSpace(toolName) || KoukiMcpTools.Find(toolName) is null)
+        if (string.IsNullOrWhiteSpace(toolName) || _tools.Find(toolName) is null)
         {
             return ErrorResponse(id, -32602, $"Unknown tool '{toolName}'");
         }
@@ -246,11 +246,11 @@ public sealed class McpSession
         ["isError"] = true,
     });
 
-    private static JsonArray DescribeTools()
+    private JsonArray DescribeTools()
     {
         var tools = new JsonArray();
 
-        foreach (McpToolDescriptor tool in KoukiMcpTools.Tools)
+        foreach (McpToolDescriptor tool in _tools.Tools)
         {
             tools.Add(new JsonObject
             {

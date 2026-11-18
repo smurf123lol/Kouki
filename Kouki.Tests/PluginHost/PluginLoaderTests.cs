@@ -329,7 +329,10 @@ public class PluginLoaderTests : PluginHostTestBase
         IKoukiWebModule webModule = Assert.IsAssignableFrom<IKoukiWebModule>(info.Module);
         TestEndpointRouteBuilder endpoints = new();
         webModule.MapEndpoints(endpoints);
-        Assert.Single(endpoints.DataSources);
+        EndpointDataSource dataSource = Assert.Single(endpoints.DataSources);
+        Assert.Contains(
+            dataSource.Endpoints,
+            endpoint => ((RouteEndpoint)endpoint).RoutePattern.RawText == "/fixture/web");
     }
 
     [Fact]

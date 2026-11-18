@@ -94,3 +94,23 @@ public sealed class FixtureContextNameHandler : ICommandHandler<FixtureContextNa
         CancellationToken cancellationToken = default)
         => Task.FromResult<JsonNode>(JsonValue.Create(context?.Name ?? "no-context"));
 }
+
+/// <summary>Команда с подтверждением: доступна через API, но требует подтверждения.</summary>
+public sealed record FixtureDangerousCommand : ICommand;
+
+/// <summary>Опасная команда модуля: проверяет гейт RequiresConfirmation в /api/command.</summary>
+[Command("fixture_dangerous", Category = CommandCategory.Dangerous, RequiresConfirmation = true)]
+[CommandSurface(CommandSurfaces.Api)]
+public sealed class FixtureDangerousHandler : ICommandHandler<FixtureDangerousCommand>
+{
+    /// <inheritdoc />
+    public Task<JsonNode> HandleAsync(
+        FixtureDangerousCommand command,
+        IExecutionContext? context = null,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<JsonNode>(new JsonObject
+        {
+            ["command"] = "fixture_dangerous",
+            ["ok"] = true,
+        });
+}

@@ -87,19 +87,28 @@ public abstract class PluginHostTestBase : IDisposable
         return moduleDirectory;
     }
 
-    /// <summary>Загружает каталог модулей без белого списка.</summary>
-    protected static ModulesReport LoadModules(IServiceCollection services, string modulesPath)
-        => LoadModules(services, modulesPath, Array.Empty<string>());
-
-    /// <summary>Загружает каталог модулей с белым списком.</summary>
-    protected static ModulesReport LoadModules(IServiceCollection services, string modulesPath, string[] enabledModules)
+    /// <summary>Первая фаза загрузки: манифесты, ALC и экземпляры модулей, без сервисов.</summary>
+    protected static (PluginLoader Loader, ModulesReport Report) LoadOnly(string modulesPath, string[]? enabledModules = null)
     {
         PluginLoader loader = new(new PluginLoaderOptions
         {
             ModulesPath = modulesPath,
-            EnabledModules = enabledModules,
+            EnabledModules = enabledModules ?? Array.Empty<string>(),
         });
-        return loader.Load(services);
+        ModulesReport report = loader.Load();
+        return (loader, report);
+    }
+
+    /// <summary>Загружает каталог модулей без белого списка.</summary>
+    protected static ModulesReport LoadModules(IServiceCollection services, string modulesPath)
+        => LoadModules(services, modulesPath, Array.Empty<string>());
+
+    /// <summary>Обе фазы загрузки: Load, затем ApplyServices.</summary>
+    protected static ModulesReport LoadModules(IServiceCollection services, string modulesPath, string[]? enabledModules)
+    {
+        (PluginLoader loader, ModulesReport report) = LoadOnly(modulesPath, enabledModules);
+        loader.ApplyServices(services);
+        return report;
     }
 
     /// <summary>Строит провайдер: команды модулей регистрируются в Mugura поверх отчёта.</summary>

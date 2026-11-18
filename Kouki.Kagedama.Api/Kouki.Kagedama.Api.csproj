@@ -18,6 +18,7 @@
     <ProjectReference Include="..\Kouki.Dashboard\Kouki.Dashboard.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama.Data\Kouki.Kagedama.Data.csproj" />
     <ProjectReference Include="..\Kouki.Kagedama\Kouki.Kagedama.csproj" />
+    <ProjectReference Include="..\Kouki.PluginHost\Kouki.PluginHost.csproj" />
     <ProjectReference Include="..\Kouki.Tasks\Kouki.Tasks.csproj" />
     <ProjectReference Include="..\Kouki.Reminders\Kouki.Reminders.csproj" />
     <ProjectReference Include="..\Kouki.Questions\Kouki.Questions.csproj" />
