@@ -67,11 +67,34 @@ Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты (composition root:
 `Kouki.Adapters.Console` (`AddConsoleAdapters()`), конструктор контекстов — `ConsoleContextBuilder`
 в `Kouki.Kagedama/Hosting`; адаптеры окружения не обрастают прикладными понятиями.
 
+## Плагин-модули (T139)
+
+Модуль может жить **отдельным репозиторием** (`kouki-module-<id>`) и грузиться хостом из
+`/opt/kouki/modules` — тогда `Kouki.slnx` и `Kouki.Tests` не трогаются вообще.
+
+- Контракт — `IKoukiModule` в `Kouki.Kagedama.Contracts/Modules/` (`Id`, `Version`, `ApiVersion`,
+  `CommandAssemblies`, `ConfigureServices`); загрузчик — `Kouki.PluginHost` (`PluginLoader.Load()`
+  до регистрации ядра, `ApplyServices()` после; `WebModuleEndpoints.MapAll` для веб-эндпоинтов,
+  падение модуля не роняет хост — он уходит в `failed` и виден в `health.modules`).
+- Раскладка `<id>/<version>/` + `module.json`; `Kouki:ModulesPath` (default `/opt/kouki/modules`),
+  `Kouki:EnabledModules` (пин `id@1.2.3`), несколько версий — грузится версия с максимальным
+  `Version` (`System.Version`, без prerelease-суффиксов).
+  `entryAssembly` в манифесте не обязан совпадать с `id`, `.deps.json` — по `entryAssembly`.
+- Поверхности команд — атрибут `[CommandSurface(CommandSurfaces.Mcp | CommandSurfaces.Public)]`;
+  без него команда `Internal` (только внутри модуля). `Api` — generic `POST /api/command`,
+  `Mcp` — `tools/list` через `McpTools` модуля; `Public` — заявка на межмодульные вызовы через
+  общий реестр (`ICommandAccessPolicy` в `Contracts`, в хостах пока не подключён — задел);
+  `module.json.surfaces` может только сужать. Подтверждение — только явное
+  `[Command(..., RequiresConfirmation = true)]`, автоматического «Dangerous/Admin ⇒ подтверждение» нет.
+- DI — общий контейнер: `ConfigureServices` идемпотентен, ядро не перекрывается (host wins).
+- Инструкция целиком — `../kouki-knowledge/docs/modules/how-to-create.md`.
+
 ## Где что менять
 
 | Нужно | Куда идти |
 | --- | --- |
 | новая команда | в модуль предметки: `Kouki.Tasks/Commands/*`, `Kouki.Reminders/Commands/*`, `Kouki.Questions/Commands/*`, `Kouki.Journal/Commands/*`, тест рядом (`Kouki.Tests`); в чужом продукте — его собственный проект, `Kouki.Mugura` не трогаем |
+| новый модуль-плагин | свой репозиторий `kouki-module-<id>` (`IKoukiModule`), деплой в `/opt/kouki/modules`; в `Kouki.slnx`/`Kouki.Tests` не добавлять — инструкция `../kouki-knowledge/docs/modules/how-to-create.md` |
 | новый тип декоратора роутера (удалённый, с контекстами) | наследник `DelegatingRouter` в проекте-потребителе, не правка `StaticRouter` |
 | новый источник (телеграм, панель…) | `TaskSources` + валидация на границе |
 | новый HTTP-эндпоинт | `Kouki.Kagedama.Api/Api/ApiEndpoints.cs` + DTO в `ApiContracts.cs`; бизнес-логику — в модуль |
@@ -88,6 +111,8 @@ Kouki.Kagedama.Api / .Mcp / Kouki.Kagedama.Bot — хосты (composition root:
 - Открывать `SqliteConnection` вне `SqliteSession`.
 - Логировать токены, пароли и тела с персональными данными.
 - Оставлять «временно» отключённые тесты и `catch { }` без лога.
+- Добавлять модуль-плагин в `Kouki.slnx`/`Kouki.Tests` или тянуть `ProjectReference` из ядра
+  на модуль-плагин: плагины грузятся `Kouki.PluginHost` из `/opt/kouki/modules`.
 
 ## Гигиена файлов
 
