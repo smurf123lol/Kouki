@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using Kouki.Kagedama.Contracts.Api;
+using Kouki.Kagedama.Api.Api;
 
 namespace Kouki.Kagedama.Api.Services;
 
