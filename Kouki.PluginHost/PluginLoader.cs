@@ -366,9 +366,10 @@ public sealed class PluginLoader
 
         // Типы, которые уже заняты хостом (ядро, модули Kouki, регистрации хоста):
         // дескрипторы модуля для них не переносим — иначе модуль перекрыл бы хост.
-        // Коллекционные типы (IHookProvider, IHostedService, ICommandHandler<>,
-        // ICommandValidator<>) копятся из всех модулей: иначе первый
-        // загруженный модуль занимал бы ServiceType и провайдеры остальных терялись.
+        // Коллекционные типы (IHookProvider, ICommandHandler<>, ICommandValidator<>)
+        // копятся из всех модулей: иначе первый загруженный модуль занимал бы
+        // ServiceType и провайдеры остальных терялись. IHostedService в модулях
+        // запрещён (см. ниже), поэтому коллекцией он не считается.
         var hostTypes = new HashSet<Type>(services.Select(descriptor => descriptor.ServiceType));
         var appliedTypes = new HashSet<Type>();
         List<ModuleInfo> modules = _modules.ToList();
@@ -403,8 +404,44 @@ public sealed class PluginLoader
                 continue;
             }
 
+            if (staging.Any(descriptor =>
+                    descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)))
+            {
+                string error = "hosted_service_forbidden: используйте IModuleLifecycle";
+                _logger?.LogWarning("Модуль {Id} не применён: {Error}", loaded.Info.Id, error);
+
+                int index = modules.FindIndex(module =>
+                    string.Equals(module.Id, loaded.Info.Id, StringComparison.Ordinal) &&
+                    module.Version == loaded.Info.Version);
+                if (index >= 0)
+                {
+                    modules[index] = loaded.Info with
+                    {
+                        Status = ModuleLoadStatus.Failed,
+                        Error = error,
+                        Module = null,
+                        EntryAssemblyPath = null,
+                    };
+                }
+
+                continue;
+            }
+
             foreach (IGrouping<Type, ServiceDescriptor> group in staging.GroupBy(d => d.ServiceType))
             {
+                if (group.Key == typeof(IModuleLifecycle))
+                {
+                    // Жизненный цикл модуля живёт в DI хоста под ключом = id модуля:
+                    // ModuleLifecycleHost находит реализации по отчёту, не задевая
+                    // одноимённые сервисы других модулей.
+                    foreach (ServiceDescriptor descriptor in group)
+                    {
+                        services.Add(ToKeyedLifecycle(descriptor, loaded.Info.Id));
+                    }
+
+                    continue;
+                }
+
                 if (hostTypes.Contains(group.Key))
                 {
                     continue;
@@ -441,12 +478,12 @@ public sealed class PluginLoader
     /// <summary>
     /// Тип-коллекция: его дескрипторы от разных модулей не конфликтуют, а копятся
     /// (<see cref="IEnumerable{T}"/>-резолв). Для остальных типов хост применяет
-    /// first-wins, как и раньше.
+    /// first-wins, как и раньше. <c>IHostedService</c> здесь намеренно нет:
+    /// в модулях он запрещён (T146), официальный механизм — <see cref="IModuleLifecycle"/>.
     /// </summary>
     private static bool IsMultiRegistration(Type serviceType)
     {
-        if (serviceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
-            || serviceType == typeof(IHookProvider))
+        if (serviceType == typeof(IHookProvider))
         {
             return true;
         }
@@ -459,6 +496,37 @@ public sealed class PluginLoader
         Type definition = serviceType.GetGenericTypeDefinition();
         return definition == typeof(Kouki.Mugura.Handlers.ICommandHandler<>)
             || definition == typeof(Kouki.Mugura.Validators.ICommandValidator<>);
+    }
+
+    /// <summary>
+    /// Переносит дескриптор <see cref="IModuleLifecycle"/> в хост keyed-регистрацией
+    /// с ключом = id модуля: разные модули не перекрывают друг друга, а
+    /// <see cref="ModuleLifecycleHost"/> находит реализацию по отчёту.
+    /// </summary>
+    private static ServiceDescriptor ToKeyedLifecycle(ServiceDescriptor descriptor, string moduleId)
+    {
+        if (descriptor.ImplementationInstance is IModuleLifecycle instance)
+        {
+            return ServiceDescriptor.KeyedSingleton<IModuleLifecycle>(moduleId, instance);
+        }
+
+        if (descriptor.ImplementationFactory is not null)
+        {
+            Func<IServiceProvider, object> factory = descriptor.ImplementationFactory;
+            return ServiceDescriptor.KeyedSingleton<IModuleLifecycle>(
+                moduleId,
+                (provider, _) => (IModuleLifecycle)factory(provider));
+        }
+
+        if (descriptor.ImplementationType is not null)
+        {
+            return ServiceDescriptor.KeyedSingleton(
+                typeof(IModuleLifecycle), moduleId, descriptor.ImplementationType);
+        }
+
+        throw new InvalidOperationException(
+            $"Не удалось перенести IModuleLifecycle модуля '{moduleId}': " +
+            "дескриптор не содержит ни типа, ни фабрики, ни экземпляра.");
     }
 
     /// <summary>Читает и валидирует манифест; ошибки складывает в <paramref name="failures"/>.</summary>

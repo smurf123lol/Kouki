@@ -16,4 +16,11 @@ public sealed class PluginLoaderOptions
     /// Белый список id модулей. Пустой список — грузить все модули с <c>enabled: true</c>.
     /// </summary>
     public IReadOnlyCollection<string> EnabledModules { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Таймаут одного вызова <see cref="Kouki.Kagedama.Contracts.Modules.IModuleLifecycle"/>
+    /// (старт и остановка), секунды. По умолчанию 30 с; в хостах — настройка
+    /// <c>Kouki:ModulesLifecycleTimeoutSeconds</c>.
+    /// </summary>
+    public int LifecycleTimeoutSeconds { get; init; } = 30;
 }
