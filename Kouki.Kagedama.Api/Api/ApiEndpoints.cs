@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Kouki.Kagedama.Api.Services;
 using Kouki.Kagedama.Contracts;
-using Kouki.Kagedama.Contracts.Api;
 using Kouki.Kagedama.Contracts.Modules;
 using Kouki.Kagedama.Transport;
 using Kouki.Mugura.Registry;
