@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- То же имя сборки, что у DepV1, но другая версия: зависимость модуля, конфликтующая с хостовой. -->
+    <AssemblyName>Kouki.Tests.PluginHost.Fixtures.Dep</AssemblyName>
+    <RootNamespace>Kouki.Tests.PluginHost.Fixtures.Dep</RootNamespace>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+  </PropertyGroup>
+
+</Project>
