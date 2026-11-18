@@ -115,7 +115,9 @@ services.AddKoukiCore(hostSettings);
 pluginLoader.ApplyServices(services);
 services.AddSingleton(pluginLoader);
 services.AddSingleton(modulesReport);
-services.AddHookRegistry(modulesReport);
+services.AddHookRegistry(
+    modulesReport,
+    hostHooks: Array.Empty<Kouki.Kagedama.Contracts.Modules.HookDescriptor>());
 services.AddCommandGuards(modulesReport);
 
 services.AddConsoleAdapters();

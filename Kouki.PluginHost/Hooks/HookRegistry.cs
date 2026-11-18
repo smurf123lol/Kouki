@@ -268,6 +268,7 @@ public sealed class HookRegistry : IHookRegistry
 {
     private readonly ModulesReport _report;
     private readonly Dictionary<string, IHookProvider> _providers;
+    private readonly IReadOnlyList<HookDescriptor> _descriptors;
     private readonly TimeProvider _time;
     private readonly ILogger<HookRegistry>? _logger;
     /// <summary>Предел числа записей TTL-кэша: ключ включает пользовательский ввод.</summary>
@@ -279,17 +280,25 @@ public sealed class HookRegistry : IHookRegistry
     /// <param name="report">Отчёт загрузки: дескрипторы модулей.</param>
     /// <param name="providers">Провайдеры хуков из DI (могут отсутствовать в тестах).</param>
     /// <param name="timeProvider">Часы для TTL-кэша; по умолчанию системные.</param>
+    /// <param name="hostHooks">
+    /// Дескрипторы хуков самого ядра (T144 П4: <c>system.health</c>, <c>modules.info</c>).
+    /// Они объявлены не модулем, а хостом, поэтому не проходят через загрузчик.
+    /// </param>
     /// <param name="logger">Логгер реестра.</param>
     public HookRegistry(
         ModulesReport report,
         IEnumerable<IHookProvider>? providers = null,
         TimeProvider? timeProvider = null,
+        IEnumerable<HookDescriptor>? hostHooks = null,
         ILogger<HookRegistry>? logger = null)
     {
         _report = report ?? throw new ArgumentNullException(nameof(report));
         _time = timeProvider ?? TimeProvider.System;
         _logger = logger;
 
+        _descriptors = _report.Hooks
+            .Concat(hostHooks ?? Array.Empty<HookDescriptor>())
+            .ToArray();
         _providers = new Dictionary<string, IHookProvider>(StringComparer.Ordinal);
         foreach (IHookProvider provider in providers ?? Array.Empty<IHookProvider>())
         {
@@ -301,7 +310,7 @@ public sealed class HookRegistry : IHookRegistry
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<HookDescriptor> Descriptors => _report.Hooks;
+    public IReadOnlyList<HookDescriptor> Descriptors => _descriptors;
 
     /// <inheritdoc />
     public async ValueTask<HookEnvelope> ReadAsync(
@@ -504,7 +513,8 @@ public static class HookServiceCollectionExtensions
     public static IServiceCollection AddHookRegistry(
         this IServiceCollection services,
         ModulesReport report,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IEnumerable<HookDescriptor>? hostHooks = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(report);
@@ -516,6 +526,7 @@ public static class HookServiceCollectionExtensions
             report,
             provider.GetServices<IHookProvider>(),
             timeProvider ?? provider.GetService<TimeProvider>(),
+            hostHooks,
             provider.GetService<ILogger<HookRegistry>>()));
         services.TryAddKeyedSingleton<IHookRegistry>(
             HookCallers.Host,

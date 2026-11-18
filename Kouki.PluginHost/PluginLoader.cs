@@ -366,7 +366,11 @@ public sealed class PluginLoader
 
         // Типы, которые уже заняты хостом (ядро, модули Kouki, регистрации хоста):
         // дескрипторы модуля для них не переносим — иначе модуль перекрыл бы хост.
-        var existingTypes = new HashSet<Type>(services.Select(descriptor => descriptor.ServiceType));
+        // Коллекционные типы (IHookProvider, IHostedService, ICommandHandler<>,
+        // ICommandValidator<>) копятся из всех модулей: иначе первый
+        // загруженный модуль занимал бы ServiceType и провайдеры остальных терялись.
+        var hostTypes = new HashSet<Type>(services.Select(descriptor => descriptor.ServiceType));
+        var appliedTypes = new HashSet<Type>();
         List<ModuleInfo> modules = _modules.ToList();
 
         foreach (LoadedModule loaded in _loaded)
@@ -401,11 +405,18 @@ public sealed class PluginLoader
 
             foreach (IGrouping<Type, ServiceDescriptor> group in staging.GroupBy(d => d.ServiceType))
             {
-                if (!existingTypes.Add(group.Key))
+                if (hostTypes.Contains(group.Key))
                 {
                     continue;
                 }
 
+                bool collects = IsMultiRegistration(group.Key);
+                if (!collects && !appliedTypes.Add(group.Key))
+                {
+                    continue;
+                }
+
+                appliedTypes.Add(group.Key);
                 foreach (ServiceDescriptor descriptor in group)
                 {
                     services.Add(descriptor);
@@ -425,6 +436,29 @@ public sealed class PluginLoader
         _modules.Clear();
         _modules.AddRange(modules);
         _report.Update(modules);
+    }
+
+    /// <summary>
+    /// Тип-коллекция: его дескрипторы от разных модулей не конфликтуют, а копятся
+    /// (<see cref="IEnumerable{T}"/>-резолв). Для остальных типов хост применяет
+    /// first-wins, как и раньше.
+    /// </summary>
+    private static bool IsMultiRegistration(Type serviceType)
+    {
+        if (serviceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+            || serviceType == typeof(IHookProvider))
+        {
+            return true;
+        }
+
+        if (!serviceType.IsGenericType)
+        {
+            return false;
+        }
+
+        Type definition = serviceType.GetGenericTypeDefinition();
+        return definition == typeof(Kouki.Mugura.Handlers.ICommandHandler<>)
+            || definition == typeof(Kouki.Mugura.Validators.ICommandValidator<>);
     }
 
     /// <summary>Читает и валидирует манифест; ошибки складывает в <paramref name="failures"/>.</summary>

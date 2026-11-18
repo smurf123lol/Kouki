@@ -396,6 +396,47 @@ public sealed class HooksTests : PluginHostTestBase
         }
     }
 
+    [Fact]
+    public async Task ApplyServices_keeps_hook_providers_of_every_module()
+    {
+        // T144 П4: провайдеры хуков — коллекционный сервис. Раньше ApplyServices
+        // переносил дескрипторы только первого модуля с IHookProvider, и у остальных
+        // хуки отдавались с hook_unavailable.
+        string root = CreateModulesRoot();
+        StageHookModule(root, provide: new[] { ModuleStateHook, ModuleFeedHook }, read: Array.Empty<string>());
+        StageModule(
+            root,
+            "hookmodb",
+            "1.0.0",
+            "HookModuleB",
+            "Kouki.Tests.PluginHost.Fixtures.HookModuleB.dll",
+            "Kouki.Tests.PluginHost.Fixtures.HookModuleB.FixtureHookModuleB",
+            manifest =>
+            {
+                manifest["capabilities"] = new Dictionary<string, object?>
+                {
+                    ["hooks"] = new Dictionary<string, object?>
+                    {
+                        ["provide"] = new[] { "hookmodb.state", "hookmodb.feed" },
+                        ["read"] = Array.Empty<string>(),
+                    },
+                    ["db"] = "own",
+                    ["auth"] = "host",
+                };
+            });
+
+        var services = new ServiceCollection();
+        ModulesReport report = LoadModules(services, root);
+        using ServiceProvider provider = BuildProvider(services, report);
+        var registry = new HookRegistry(report, provider.GetServices<IHookProvider>(), TimeProvider.System);
+
+        HookEnvelope first = await registry.ReadAsync(ModuleStateHook, HookCallers.Host, new HookQuery(), CancellationToken.None);
+        HookEnvelope second = await registry.ReadAsync("hookmodb.state", HookCallers.Host, new HookQuery(), CancellationToken.None);
+
+        Assert.Equal("ok", first.Data["status"]!.GetValue<string>());
+        Assert.Equal("ok", second.Data["status"]!.GetValue<string>());
+    }
+
     private void StageHookModule(
         string root,
         string[] provide,

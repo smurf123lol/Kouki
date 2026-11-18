@@ -179,7 +179,15 @@ builder.Services.AddConsoleAdapters();
 pluginLoader.ApplyServices(builder.Services);
 builder.Services.AddSingleton(pluginLoader);
 builder.Services.AddSingleton(modulesReport);
-builder.Services.AddHookRegistry(modulesReport);
+builder.Services.AddHookRegistry(modulesReport, hostHooks: Kouki.Kagedama.Api.Api.HostHooks.Descriptors);
+builder.Services.AddSingleton<Kouki.Kagedama.Contracts.Modules.IHookProvider>(
+    provider => new Kouki.Kagedama.Api.Api.SystemHealthHookProvider(
+        modulesReport,
+        provider.GetService<TimeProvider>() ?? TimeProvider.System));
+builder.Services.AddSingleton<Kouki.Kagedama.Contracts.Modules.IHookProvider>(
+    provider => new Kouki.Kagedama.Api.Api.ModulesInfoHookProvider(
+        modulesReport,
+        provider.GetService<TimeProvider>() ?? TimeProvider.System));
 
 // Гейт команд (T144 П2): политика доступа к командам поверх отчёта загрузки.
 // Без отчёта гейта нет — это стенды тестов/чужой продукт; в хостах он обязателен.
