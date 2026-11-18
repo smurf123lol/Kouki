@@ -3,6 +3,8 @@
 #
 # Что проверяет: сервисы systemd, HTTP API (health, классификаторы, напоминания,
 # синтез), шару SMB, страницу токена DSH, таймер бэкапа и живость бота.
+# Синтез: 503 от модуля `un` с известной причиной (сборка без sherpa-onnx)
+# выводится как warn, а не FAIL — такой stage собирается без --with-sherpa.
 # По флагу --with-writes добавляются проверки, которые оставляют след в базе.
 #
 # Коды возврата: 0 — всё зелёное; 1 — есть провалы; 2 — неверные аргументы.
@@ -110,6 +112,14 @@ ok() {
     PASS=$((PASS + 1))
     REPORT+=("ok|$1|")
     say "  ✅ $1"
+}
+
+# Не провал, но и не «всё хорошо»: штатное состояние без обязательной опции.
+# Пример — 503-заглушка модуля `un`, собранного без sherpa-onnx (T149).
+warn() {
+    PASS=$((PASS + 1))
+    REPORT+=("warn|$1|$2")
+    say "  ⚠️  $1 — $2"
 }
 
 bad() {
@@ -230,12 +240,23 @@ else
 fi
 
 say "Синтез речи:"
-code="$(http_code "$SPEECH_TIMEOUT" -X POST -H 'Content-Type: application/json' \
+speech_body="$(mktemp "${TMPDIR:-/tmp}/kouki-speech.XXXXXX")"
+TMP_FILES+=("$speech_body")
+code="$(http_code_to "$SPEECH_TIMEOUT" "$speech_body" -X POST \
+    -H 'Content-Type: application/json' \
     --data '{"text":"проверка"}' "$BASE_URL/api/speech")"
 if [ "$code" = "200" ]; then
     ok "POST /api/speech → 200"
 elif [ "$code" = "503" ]; then
-    bad "POST /api/speech" "503 — голосовой каталог не найден"
+    # Модуль `un`, собранный без sherpa-onnx (stage без --with-sherpa), штатно
+    # отвечает 503-заглушкой с известной причиной — это ожидаемое состояние.
+    if grep -qiE 'sherpa|не подключено|недоступ' "$speech_body"; then
+        warn "POST /api/speech" "503-заглушка модуля un: $(head -c 200 "$speech_body" | tr -d '\n')"
+    else
+        bad "POST /api/speech" "503 — неизвестная причина: $(head -c 200 "$speech_body" | tr -d '\n')"
+    fi
+elif [ "$code" = "401" ]; then
+    bad "POST /api/speech" "401 — токен не принят сервером"
 else
     bad "POST /api/speech" "код $code"
 fi

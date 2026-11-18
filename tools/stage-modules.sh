@@ -18,12 +18,16 @@ set -euo pipefail
 
 usage() {
     cat <<'USAGE'
-Использование: stage-modules.sh [--stage <dir>] [--modules <dir>] [--keep-old]
+Использование: stage-modules.sh [--stage <dir>] [--modules <dir>] [--keep-old] [--with-sherpa]
 
   --stage <dir>    каталог развёртки (по умолчанию <workspace>/_scratch/modules-stage)
   --modules <dir>  каталог с репозиториями модулей (по умолчанию <workspace>/modules)
   --keep-old       не удалять в stage другие версии тех же модулей (по умолчанию они prune-ятся)
+  --with-sherpa    собрать модуль `un` с пакетом sherpa-onnx (-p:KoukiEnableSherpa=true).
+                   По умолчанию stage собирается без sherpa: заглушки слуха отвечают 503.
   -h, --help       эта справка
+
+Эквивалент --with-sherpa — переменная окружения KOUKI_SHERPA=1.
 
 Раскладка: <stage>/<id>/<version>/{module.json,*.dll,*.deps.json,wwwroot/...}.
 Каталог модулей можно также задать переменной окружения KOUKI_MODULES_ROOT.
@@ -49,6 +53,13 @@ DEFAULT_STAGE="$WORKSPACE_ROOT/_scratch/modules-stage"
 
 STAGE="$DEFAULT_STAGE"
 KEEP_OLD=0
+# sherpa-onnx — тяжёлая нативная зависимость, нужна только модулю `un` (T149).
+# По умолчанию stage быстрый и без неё; рабочий слух требует --with-sherpa / KOUKI_SHERPA=1.
+WITH_SHERPA="${KOUKI_SHERPA:-0}"
+case "$WITH_SHERPA" in
+    1|true|TRUE|yes|on) WITH_SHERPA=1 ;;
+    *) WITH_SHERPA=0 ;;
+esac
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --stage) [[ $# -ge 2 ]] || die "после --stage нужен каталог."; STAGE="$2"; shift 2 ;;
@@ -56,6 +67,7 @@ while [[ $# -gt 0 ]]; do
         --modules) [[ $# -ge 2 ]] || die "после --modules нужен каталог."; MODULES_ROOT="$2"; shift 2 ;;
         --modules=*) MODULES_ROOT="${1#*=}"; shift ;;
         --keep-old) KEEP_OLD=1; shift ;;
+        --with-sherpa) WITH_SHERPA=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) die "неизвестный аргумент: $1 (см. --help)." ;;
     esac
@@ -143,14 +155,20 @@ for module_repo in "$MODULES_ROOT"/kouki-module-*; do
 
     target="$STAGE/$module_id/$module_version"
     tmp_publish="$STAGE/.publish-$module_id"
-    log "собираю $module_id@$module_version ($(basename "$module_repo"))"
+    publish_args=()
+    if [[ "$WITH_SHERPA" -eq 1 && "$module_id" == "un" ]]; then
+        publish_args+=("-p:KoukiEnableSherpa=true")
+        log "собираю $module_id@$module_version ($(basename "$module_repo")): с sherpa"
+    else
+        log "собираю $module_id@$module_version ($(basename "$module_repo"))"
+    fi
     started=$(date +%s)
     rm -rf "$tmp_publish"
     if ! dotnet publish "$project" \
         --configuration Release \
         --output "$tmp_publish" \
         -m:1 -nodeReuse:false \
-        "-p:KoukiRoot=$REPO_ROOT" >"$tmp_publish.log" 2>&1; then
+        "-p:KoukiRoot=$REPO_ROOT" "${publish_args[@]}" >"$tmp_publish.log" 2>&1; then
         tail -n 40 "$tmp_publish.log" >&2 || true
         die "модуль '$module_id' не собрался (проект $project); полный лог: $tmp_publish.log"
     fi

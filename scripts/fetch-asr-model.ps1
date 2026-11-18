@@ -37,4 +37,4 @@ Write-Host "Done. Model directory: $modelDirectory"
 Write-Host 'Point the `un` module at it (new name; the legacy core name also works):'
 Write-Host "    `$env:Kouki__Speech__ModelDirectory = '$modelDirectory'"
 Write-Host 'Then stage the module with sherpa enabled, see modules\kouki-module-un\README.md:'
-Write-Host '    bash tools/stage-modules.sh   # из дерева модулей, с -p:KoukiEnableSherpa=true'
+Write-Host '    bash tools/stage-modules.sh --with-sherpa   # stage модуля un с sherpa-onnx'
