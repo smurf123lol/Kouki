@@ -455,7 +455,7 @@ public sealed class TaskIntakeService
     /// Режим тегов для источника: хосту он нужен до <see cref="IntakeRequestPolicy.TryPrepare"/>,
     /// чтобы граница знала, вырезать ли решётки из фразы.
     /// </summary>
-    /// <param name="source">Источник фразы, см. <see cref="Contracts.TaskSources"/>.</param>
+    /// <param name="source">Источник фразы, см. <see cref="TaskSources"/>.</param>
     /// <returns>Режим из <see cref="TagModes"/>.</returns>
     public string ResolveTagMode(string? source) => _options.ResolveTagMode(source);
 
