@@ -100,6 +100,46 @@ public sealed class ModulesReport
     }
 
     /// <summary>
+    /// Помечает модуль сломанным, не останавливая хост: fail-closed на модуль.
+    /// </summary>
+    /// <remarks>
+    /// Используется, когда модуль падает уже после загрузки — например, в
+    /// <see cref="IKoukiWebModule.MapEndpoints"/>. Статус <c>failed</c> и текст причины
+    /// видны в <c>health.modules</c>; остальные модули продолжают работать.
+    /// </remarks>
+    /// <param name="moduleId">Идентификатор модуля.</param>
+    /// <param name="error">Причина отказа для health и логов.</param>
+    public void MarkFailed(string moduleId, string error)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(moduleId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+
+        ModuleInfo[] modules = [.. _modules];
+        bool found = false;
+        for (int index = 0; index < modules.Length; index++)
+        {
+            if (!string.Equals(modules[index].Id, moduleId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            found = true;
+            modules[index] = modules[index] with
+            {
+                Status = ModuleLoadStatus.Failed,
+                Error = error,
+            };
+        }
+
+        if (!found)
+        {
+            throw new InvalidOperationException($"Модуль '{moduleId}' не найден в отчёте загрузки.");
+        }
+
+        _modules = modules;
+    }
+
+    /// <summary>
     /// Заменяет список модулей: загрузчик сообщает, что часть модулей упала на
     /// применении сервисов.
     /// </summary>

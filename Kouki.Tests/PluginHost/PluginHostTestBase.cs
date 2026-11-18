@@ -26,6 +26,10 @@ public abstract class PluginHostTestBase : IDisposable
     /// <summary>Строка точки входа веб-модуля.</summary>
     protected const string WebModuleEntryType = "Kouki.Tests.PluginHost.Fixtures.WebModule.FakeWebModule";
 
+    /// <summary>Строка точки входа сломанного веб-модуля (бросает из MapEndpoints).</summary>
+    protected const string ThrowingWebModuleEntryType =
+        "Kouki.Tests.PluginHost.Fixtures.ThrowingWebModule.ThrowingWebModule";
+
     /// <summary>Строка точки входа модуля с падающим ConfigureServices.</summary>
     protected const string ThrowingModuleEntryType = "Kouki.Tests.PluginHost.Fixtures.ModuleB.ThrowingModule";
 
@@ -34,6 +38,10 @@ public abstract class PluginHostTestBase : IDisposable
 
     /// <summary>Имя сборки веб-модуля.</summary>
     protected const string WebModuleFileName = "Kouki.Tests.PluginHost.Fixtures.WebModule.dll";
+
+    /// <summary>Имя сборки сломанного веб-модуля.</summary>
+    protected const string ThrowingWebModuleFileName =
+        "Kouki.Tests.PluginHost.Fixtures.ThrowingWebModule.dll";
 
     /// <summary>Хостовая версия зависимости (её же видит основной AssemblyLoadContext).</summary>
     protected static string HostDependencyVersion => DepMarker.Version;

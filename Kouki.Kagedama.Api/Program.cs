@@ -346,13 +346,9 @@ app.UseMiddleware<TokenAuthMiddleware>();
 app.MapKoukiApi();
 
 // Веб-модули сами добавляют эндпоинты: контракт IKoukiWebModule живёт в плагин-хосте,
-// чтобы Kouki.Kagedama.Contracts оставался без зависимости от ASP.NET Core.
-foreach (IKoukiWebModule webModule in modulesReport.LoadedModules
-             .Select(module => module.Module)
-             .OfType<IKoukiWebModule>())
-{
-    webModule.MapEndpoints(app);
-}
+// чтобы Kouki.Kagedama.Contracts оставался без зависимости от ASP.NET Core. Ошибка
+// MapEndpoints — fail-closed на модуль: он помечается failed, хост продолжает работу.
+WebModuleEndpoints.MapAll(app, modulesReport, app.Logger);
 
 app.Run();
 

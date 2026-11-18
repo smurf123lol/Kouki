@@ -115,6 +115,45 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
     }
 
     [Fact]
+    public async Task Throwing_web_module_does_not_crash_host()
+    {
+        string root = CreateModulesRoot();
+        StageModule(root, "fake-web", "1.0.0", "WebModule", WebModuleFileName, WebModuleEntryType);
+        StageModule(
+            root,
+            "throwing-web",
+            "1.0.0",
+            "ThrowingWebModule",
+            ThrowingWebModuleFileName,
+            ThrowingWebModuleEntryType);
+
+        (WebApplication app, HttpClient client, ModulesReport report) =
+            await StartHostAsync(root, includeApi: true, withToken: true);
+        try
+        {
+            // Хост поднялся, встроенные эндпоинты и валидный веб-модуль работают.
+            string webBody = await client.GetStringAsync(new Uri("/fixture/web", UriKind.Relative));
+            Assert.Equal("fake-web", webBody);
+
+            string health = await client.GetStringAsync(new Uri("/api/health", UriKind.Relative));
+            Assert.Contains("\"id\":\"throwing-web\"", health);
+            Assert.Contains("\"status\":\"failed\"", health);
+            Assert.Contains("MapEndpoints модуля упал", health);
+            Assert.Contains("\"id\":\"fake-web\"", health);
+            Assert.Contains("\"status\":\"loaded\"", health);
+
+            // Fail-closed на модуль: статус в отчёте, остальные модули не задеты.
+            Assert.Equal(ModuleLoadStatus.Failed, report.Find("throwing-web")!.Status);
+            Assert.Equal(ModuleLoadStatus.Loaded, report.Find("fake-web")!.Status);
+        }
+        finally
+        {
+            client.Dispose();
+            await app.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task Api_command_enforces_surfaces_health_and_confirmation()
     {
         string root = CreateModulesRoot();
@@ -282,12 +321,7 @@ public sealed class PluginIntegrationTests : PluginHostTestBase
             app.MapKoukiApi();
         }
 
-        foreach (IKoukiWebModule webModule in report.LoadedModules
-                     .Select(module => module.Module)
-                     .OfType<IKoukiWebModule>())
-        {
-            webModule.MapEndpoints(app);
-        }
+        WebModuleEndpoints.MapAll(app, report, app.Logger);
 
         await app.StartAsync();
         string address = app.Services.GetRequiredService<IServer>()
