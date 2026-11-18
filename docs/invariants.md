@@ -3,16 +3,16 @@
 Источник: AGENTS.md до T135 (раздел «Инварианты», строки 71–119). Формулировки инвариантов —
 дословно из AGENTS.md; якоря на код добавлены при переносе (T135).
 
-1. **Задачу создаёт только `Kouki.Tasks/TaskFactory.cs`.** Ни в команде, ни в приёме, ни в
+1. **Задачу создаёт только `modules/kouki-module-tasks/src/Kouki.Tasks/TaskFactory.cs`.** Ни в команде, ни в приёме, ни в
    эндпоинте не собирай `TaskRecord` руками: разъедется статус, приоритет и заголовок.
    Первичные теги пишутся `ITagStore.AddAsync` в той же транзакции, что и задача (это делает
    `TaskIntakeService`), а не отдельной вставкой из хоста.
-- Код: `Kouki.Tasks/TaskFactory.cs`, `Kouki.Tasks/TaskIntakeService.cs`, `Kouki.Kagedama.Contracts/TaskTags.cs:18` (ITagStore); тесты: `Kouki.Tests/IntakeTests.cs`, `Kouki.Tests/TagIntakeTests.cs`.
+- Код: `modules/kouki-module-tasks/src/Kouki.Tasks/TaskFactory.cs`, `modules/kouki-module-tasks/src/Kouki.Tasks/TaskIntakeService.cs`, `Kouki.Kagedama.Contracts/TaskTags.cs:18` (ITagStore); тесты: `../kouki-integration-tests/tests/Kouki.IntegrationTests/IntakeTests.cs`, `../kouki-integration-tests/tests/Kouki.IntegrationTests/TagIntakeTests.cs`.
 
 2. **Источник — только `TaskSources.*`** (`api`, `telegram`, `voice`, `station`, `dashboard`,
    `mcp`, `command`). Строку из запроса валидируй `TaskSources.IsKnown` и отвечай 400 со
    списком допустимых. Никаких `"api"` литералами.
-- Код: `Kouki.Kagedama.Contracts/ITaskStore.cs:76` (TaskSources.IsKnown); тест: `Kouki.Tests/IntakeRequestPolicyTests.cs`.
+- Код: `Kouki.Kagedama.Contracts/ITaskStore.cs:76` (TaskSources.IsKnown); тест: `modules/kouki-module-tasks/tests/Kouki.Tasks.Tests/IntakeRequestPolicyTests.cs`.
 
 3. **Статусы и приоритеты — только `TaskStatuses.*` / `TaskPriorities.*`.**
    «Открытая задача» — это `TaskStatuses.IsOpen(status)`, не `== "new"`.
@@ -21,7 +21,7 @@
 4. **Вердикт классификатора нельзя перезаписывать.** Если фраза пришла с подсказкой сессии
    (`intent=add_task|ask`), в журнал пишется `hinted_intent`, а `intent/score/confident`
    остаются тем, что сказал классификатор. Это датасет для будущей модели — портить нельзя.
-- Код: `Kouki.Yasabi/IntentResult.cs`, `Kouki.Tasks/TaskIntakeService.cs` (запись hinted_intent), `Kouki.Kagedama.Contracts/ClassificationJournal.cs`; тест: `Kouki.Tests/IntakeTests.cs`.
+- Код: `Kouki.Yasabi/IntentResult.cs`, `modules/kouki-module-tasks/src/Kouki.Tasks/TaskIntakeService.cs` (запись hinted_intent), `Kouki.Kagedama.Contracts/ClassificationJournal.cs`; тест: `../kouki-integration-tests/tests/Kouki.IntegrationTests/IntakeTests.cs`.
 
 5. **Запись, которая трогает больше одной таблицы, идёт через `IUnitOfWork.RunAsync`.**
    Хранилища принимают `SqliteSession` и не открывают своих соединений: иначе задача, журнал
@@ -55,22 +55,22 @@
     Убирать «запиши задачу» из текста нельзя — это часть текста, который человек сказал.
     Исключение — метки `#тег`/`[тег]` в режиме `extract`: тег это метка, а не часть
     формулировки, и их вырезание разрешено (`TagParser.Split`).
-- Код: `Kouki.Tasks/TagParser.cs` (Split); тест: `Kouki.Tests/TagIntakeTests.cs`.
+- Код: `modules/kouki-module-tasks/src/Kouki.Tasks/TagParser.cs` (Split); тест: `../kouki-integration-tests/tests/Kouki.IntegrationTests/TagIntakeTests.cs`.
 
 11. **Никаких магических чисел.** Порог — `IntakeOptions.ConfidenceThreshold` (дефолт 0.75),
     лимиты — из `KoukiServerOptions`/`IntakeRequestPolicy`, приоритет — `TaskPriorities.Default`.
-- Код: `Kouki.Tasks/IntakeOptions.cs`, `Kouki.Tasks/IntakeRequestPolicy.cs`, `Kouki.Kagedama.Contracts/ITaskStore.cs:50` (TaskPriorities).
+- Код: `modules/kouki-module-tasks/src/Kouki.Tasks/IntakeOptions.cs`, `modules/kouki-module-tasks/src/Kouki.Tasks/IntakeRequestPolicy.cs`, `Kouki.Kagedama.Contracts/ITaskStore.cs:50` (TaskPriorities).
 
 12. **Человеку — человеческий текст.** Внешние ошибки (Telegram, HTTP, SQL) не уходят
     в чат как `ex.Message`: хост разбирает код ответа и берёт текст из
     `IntakeReplyFormatter`/`Describe`; сам `ex.Message` остаётся в логах.
-- Код: `Kouki.Kagedama.Bot/IntakeReplyFormatter.cs`, `Kouki.Tasks/TextLanguage.cs:59` (Describe).
+- Код: `Kouki.Kagedama.Bot/IntakeReplyFormatter.cs`, `modules/kouki-module-tasks/src/Kouki.Tasks/TextLanguage.cs:59` (Describe).
 
-13. **Правила приёма живут в `Kouki.Tasks/IntakeRequestPolicy.cs`.** Пустой текст,
+13. **Правила приёма живут в `modules/kouki-module-tasks/src/Kouki.Tasks/IntakeRequestPolicy.cs`.** Пустой текст,
     лимит длины, источник по умолчанию и закрытый список интентов (`SessionIntents`)
     проверяются там, а не в эндпоинте, MCP-инструменте или боте; порог для поля
     `confident` берётся из `TaskIntakeService.ConfidenceThreshold`, а не из `IOptions`.
-- Код: `Kouki.Tasks/IntakeRequestPolicy.cs`, `Kouki.Tasks/SessionIntents.cs`, `Kouki.Tasks/TaskIntakeService.cs`; тест: `Kouki.Tests/IntakeRequestPolicyTests.cs`.
+- Код: `modules/kouki-module-tasks/src/Kouki.Tasks/IntakeRequestPolicy.cs`, `modules/kouki-module-tasks/src/Kouki.Tasks/SessionIntents.cs`, `modules/kouki-module-tasks/src/Kouki.Tasks/TaskIntakeService.cs`; тест: `modules/kouki-module-tasks/tests/Kouki.Tasks.Tests/IntakeRequestPolicyTests.cs`.
 
 14. **Версия пакета задаётся только в `Directory.Packages.props`.** В `csproj` —
     `<PackageReference Include="…" />` без `Version`: иначе версии `Microsoft.Extensions.*`

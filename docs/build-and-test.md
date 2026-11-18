@@ -12,8 +12,10 @@ dotnet build   Kouki.slnx --no-restore -m:1 -nodeReuse:false     # 0 ошибо�
 
 - **Офлайн-окружение:** `dotnet restore` без флагов может падать молча («Ошибок: 0», код 1) —
   это многонодовый MSBuild, которому запрещены named pipes. Всегда `-m:1 -nodeReuse:false`.
-- **Тесты:** на Linux/сервере и в CI — обычный `dotnet test`, `[Theory]` разрешены и исполняются
-  (на 17.11.2026 — **684 теста** на ветке T133). В песочнице Windows `dotnet test` недоступен
+- **Тесты ядра:** на Linux/сервере и в CI — обычный `dotnet test`, `[Theory]` разрешены и исполняются
+  (на 18.11.2026 после T142 — **439 тестов**; ядро без модулей). Сквозные тесты ядро+модули —
+  отдельный репозиторий `../kouki-integration-tests` (**248**), тесты модулей — в их репозиториях
+  (`modules/kouki-module-*/tests`). В песочнице Windows `dotnet test` недоступен
   (testhost падает на `OpenProcess`), там вспомогательный раннер `_scratch\testrun`, запуск
   `dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll`. Он исполняет только
   `[Fact]`, поэтому тест, который должен идти и на Windows, пиши `[Fact]` с циклом внутри.
@@ -41,3 +43,27 @@ dotnet test Kouki.Tests/Kouki.Tests.csproj --artifacts-path ../_scratch/test-art
 
 - `--no-build` вместе с `--artifacts-path` может взять устаревший бинарь из каталога
   артефактов — для приёмки так не запускать: сначала пересборка, затем тест.
+
+### Модули: сборка, тесты, stage
+
+Ядро собирается и тестируется без модулей; модули — отдельные репозитории в `../modules/`:
+
+```bash
+# тесты модуля (из его репозитория)
+cd ../modules/kouki-module-tasks
+dotnet test kouki-module-tasks.slnx --artifacts-path ../../_scratch/art-tasks -m:1 -nodeReuse:false
+
+# сквозные тесты ядро+модули (поднимают хост API/MCP с реальными модулями)
+cd ../kouki-integration-tests
+dotnet test Kouki.IntegrationTests.slnx --artifacts-path ../_scratch/art-integration -m:1 -nodeReuse:false
+
+# stage: publish всех модулей в <stage>/<id>/<version> (по умолчанию _scratch/modules-stage)
+bash tools/stage-modules.sh
+# деплой: stage + deploy-module.sh для каждого модуля (прод-каталог /opt/kouki/modules)
+bash deploy/deploy-all-modules.sh --keep-old
+```
+
+- Модули ссылаются на ядро через `../../Kouki/<lib>.csproj` (свойство `KoukiRoot`); сборка
+  модуля требует чекаута ядра рядом. После мержа ядра в master `KoukiRoot` по умолчанию верен.
+- Живой смоук: Api с `Kouki__ModulesPath=<stage>` и `Kouki__EnabledModules=...`; без
+  `ModulesPath` ядро стартует с пустым `health.modules` (штатное состояние).
