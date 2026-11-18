@@ -26,6 +26,10 @@ public abstract class PluginHostTestBase : IDisposable
     /// <summary>Строка точки входа веб-модуля.</summary>
     protected const string WebModuleEntryType = "Kouki.Tests.PluginHost.Fixtures.WebModule.FakeWebModule";
 
+    /// <summary>Строка точки входа сломанного веб-модуля (бросает из MapEndpoints).</summary>
+    protected const string ThrowingWebModuleEntryType =
+        "Kouki.Tests.PluginHost.Fixtures.ThrowingWebModule.ThrowingWebModule";
+
     /// <summary>Строка точки входа модуля с падающим ConfigureServices.</summary>
     protected const string ThrowingModuleEntryType = "Kouki.Tests.PluginHost.Fixtures.ModuleB.ThrowingModule";
 
@@ -34,6 +38,10 @@ public abstract class PluginHostTestBase : IDisposable
 
     /// <summary>Имя сборки веб-модуля.</summary>
     protected const string WebModuleFileName = "Kouki.Tests.PluginHost.Fixtures.WebModule.dll";
+
+    /// <summary>Имя сборки сломанного веб-модуля.</summary>
+    protected const string ThrowingWebModuleFileName =
+        "Kouki.Tests.PluginHost.Fixtures.ThrowingWebModule.dll";
 
     /// <summary>Хостовая версия зависимости (её же видит основной AssemblyLoadContext).</summary>
     protected static string HostDependencyVersion => DepMarker.Version;
@@ -87,19 +95,28 @@ public abstract class PluginHostTestBase : IDisposable
         return moduleDirectory;
     }
 
-    /// <summary>Загружает каталог модулей без белого списка.</summary>
-    protected static ModulesReport LoadModules(IServiceCollection services, string modulesPath)
-        => LoadModules(services, modulesPath, Array.Empty<string>());
-
-    /// <summary>Загружает каталог модулей с белым списком.</summary>
-    protected static ModulesReport LoadModules(IServiceCollection services, string modulesPath, string[] enabledModules)
+    /// <summary>Первая фаза загрузки: манифесты, ALC и экземпляры модулей, без сервисов.</summary>
+    protected static (PluginLoader Loader, ModulesReport Report) LoadOnly(string modulesPath, string[]? enabledModules = null)
     {
         PluginLoader loader = new(new PluginLoaderOptions
         {
             ModulesPath = modulesPath,
-            EnabledModules = enabledModules,
+            EnabledModules = enabledModules ?? Array.Empty<string>(),
         });
-        return loader.Load(services);
+        ModulesReport report = loader.Load();
+        return (loader, report);
+    }
+
+    /// <summary>Загружает каталог модулей без белого списка.</summary>
+    protected static ModulesReport LoadModules(IServiceCollection services, string modulesPath)
+        => LoadModules(services, modulesPath, Array.Empty<string>());
+
+    /// <summary>Обе фазы загрузки: Load, затем ApplyServices.</summary>
+    protected static ModulesReport LoadModules(IServiceCollection services, string modulesPath, string[]? enabledModules)
+    {
+        (PluginLoader loader, ModulesReport report) = LoadOnly(modulesPath, enabledModules);
+        loader.ApplyServices(services);
+        return report;
     }
 
     /// <summary>Строит провайдер: команды модулей регистрируются в Mugura поверх отчёта.</summary>

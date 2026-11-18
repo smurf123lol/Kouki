@@ -3,6 +3,7 @@ using Kouki.Kagedama;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Data;
 using Kouki.Kagedama.Hosting;
+using Kouki.PluginHost;
 using Kouki.Kagedama.Mcp;
 using Kouki.Mugura.DependencyInjection;
 using Kouki.Shimi.Context;
@@ -78,6 +79,33 @@ string tagMode = configuration[$"{section}:TagMode"] is { Length: > 0 } configur
 var tagModeBySource = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 configuration.GetSection($"{section}:TagModeBySource").Bind(tagModeBySource);
 
+// Плагин-хост: каталог модулей читается до регистраций, чтобы сборки их команд
+// попали в реестр вместе со встроенными (реестр строится в AddKoukiCore, first-wins).
+string modulesPath = configuration[$"{section}:ModulesPath"] is { Length: > 0 } configuredModulesPath
+    ? configuredModulesPath
+    : KoukiHostSettings.DefaultModulesPath;
+string[] enabledModules = configuration.GetSection($"{section}:EnabledModules").Get<string[]>() ?? Array.Empty<string>();
+
+PluginLoader pluginLoader = new(new PluginLoaderOptions
+{
+    ModulesPath = modulesPath,
+    EnabledModules = enabledModules,
+});
+ModulesReport modulesReport = pluginLoader.Load();
+
+// Distinct обязателен: сканирование одной и той же сборки дважды даёт
+// «Duplicate command name» в реестре.
+Assembly[] commandAssemblies =
+[
+    .. new[]
+    {
+        typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+        typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
+        typeof(Kouki.Questions.Commands.AskHandler).Assembly,
+        typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
+    }.Concat(modulesReport.CommandAssemblies).Distinct(),
+];
+
 // Хранилище, команды и контекст собираются общим слоем: MCP и API в одном процессе
 // работают одинаково, различается только транспорт и источник.
 // Команды живут в четырёх модулях: задачи, напоминания, вопросы и журнал.
@@ -87,13 +115,9 @@ KoukiHostSettings hostSettings = new()
     ConfidenceThreshold = threshold,
     DefaultSource = TaskSources.Mcp,
     Answerer = answererOptions,
-    CommandAssemblies =
-    [
-        typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
-        typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
-        typeof(Kouki.Questions.Commands.AskHandler).Assembly,
-        typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
-    ],
+    CommandAssemblies = commandAssemblies,
+    ModulesPath = modulesPath,
+    EnabledModules = enabledModules,
     TagMode = tagMode,
     TagModeBySource = tagModeBySource,
 };
@@ -109,6 +133,11 @@ services.AddTasks(new TaskModuleOptions
 services.AddReminders();
 services.AddQuestions();
 services.AddJournal();
+
+// Сервисы модулей — после ядра и модулей Kouki (host wins), отчёт для tools/list.
+pluginLoader.ApplyServices(services);
+services.AddSingleton(pluginLoader);
+services.AddSingleton(modulesReport);
 
 services.AddConsoleAdapters();
 services.AddUn();

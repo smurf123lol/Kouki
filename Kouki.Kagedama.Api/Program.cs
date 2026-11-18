@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
@@ -7,6 +8,7 @@ using Kouki.Kagedama.Api.Auth;
 using Kouki.Kagedama.Api.Services;
 using Kouki.Kagedama.Contracts;
 using Kouki.Kagedama.Hosting;
+using Kouki.PluginHost;
 using Kouki.Mugura.Dispatcher;
 using Kouki.Shimi.Context;
 using Kouki.Shimi.ServiceAbstractions;
@@ -136,6 +138,35 @@ if (!serverOptions.RequestLogEnabled)
 
 // Одна композиция на все хосты: ядро (хранилище, контексты, классификатор)
 // и модуль задач (команды задач, приём фразы, заголовки и теги).
+// Плагин-хост читает каталог модулей до регистраций: сборки команд модулей должны
+// попасть в реестр вместе со встроенными (реестр строится в AddKoukiCore, first-wins).
+string modulesPath = builder.Configuration[$"{KoukiHostSettings.SectionName}:ModulesPath"] is { Length: > 0 } configuredModulesPath
+    ? configuredModulesPath
+    : KoukiHostSettings.DefaultModulesPath;
+string[] enabledModules = builder.Configuration
+    .GetSection($"{KoukiHostSettings.SectionName}:EnabledModules")
+    .Get<string[]>() ?? Array.Empty<string>();
+
+PluginLoader pluginLoader = new(new PluginLoaderOptions
+{
+    ModulesPath = modulesPath,
+    EnabledModules = enabledModules,
+});
+ModulesReport modulesReport = pluginLoader.Load();
+
+// Distinct обязателен: сканирование одной и той же сборки дважды даёт
+// «Duplicate command name» в реестре.
+Assembly[] commandAssemblies =
+[
+    .. new[]
+    {
+        typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
+        typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
+        typeof(Kouki.Questions.Commands.AskHandler).Assembly,
+        typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
+    }.Concat(modulesReport.CommandAssemblies).Distinct(),
+];
+
 KoukiHostSettings hostSettings = new()
 {
     DatabasePath = databasePath,
@@ -144,13 +175,9 @@ KoukiHostSettings hostSettings = new()
     Answerer = answererOptions,
     IntentLlm = intentLlmOptions,
     // Композиция не знает модулей: сборки с командами перечисляет хост.
-    CommandAssemblies =
-    [
-        typeof(Kouki.Tasks.Commands.AddTaskHandler).Assembly,
-        typeof(Kouki.Reminders.Commands.AddReminderHandler).Assembly,
-        typeof(Kouki.Questions.Commands.AskHandler).Assembly,
-        typeof(Kouki.Journal.Commands.ListActionsHandler).Assembly,
-    ],
+    CommandAssemblies = commandAssemblies,
+    ModulesPath = modulesPath,
+    EnabledModules = enabledModules,
     TagMode = serverOptions.TagMode,
     TagModeBySource = new Dictionary<string, string>(serverOptions.TagModeBySource, StringComparer.OrdinalIgnoreCase),
     IntentModelDirectory = serverOptions.IntentModelDirectory,
@@ -172,6 +199,13 @@ builder.Services.AddQuestions(new QuestionsModuleOptions
 });
 builder.Services.AddJournal();
 builder.Services.AddConsoleAdapters();
+
+// Сервисы модулей применяются после ядра и модулей Kouki: модуль не перекрывает
+// уже зарегистрированные сервисы (first-wins). Отчёт — синглтон: health, generic
+// /api/command и tools/list читают из него состояние загрузки.
+pluginLoader.ApplyServices(builder.Services);
+builder.Services.AddSingleton(pluginLoader);
+builder.Services.AddSingleton(modulesReport);
 
 // Голос: без пакета sherpa-onnx работает заглушка (503 на /api/voice),
 // с -p:KoukiEnableSherpa=true подключается настоящее распознавание.
@@ -310,6 +344,11 @@ app.Use(async (context, next) =>
 
 app.UseMiddleware<TokenAuthMiddleware>();
 app.MapKoukiApi();
+
+// Веб-модули сами добавляют эндпоинты: контракт IKoukiWebModule живёт в плагин-хосте,
+// чтобы Kouki.Kagedama.Contracts оставался без зависимости от ASP.NET Core. Ошибка
+// MapEndpoints — fail-closed на модуль: он помечается failed, хост продолжает работу.
+WebModuleEndpoints.MapAll(app, modulesReport, app.Logger);
 
 app.Run();
 

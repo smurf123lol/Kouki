@@ -2,8 +2,11 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Kouki.Kagedama.Contracts;
+using Kouki.Kagedama.Contracts.Modules;
 using Kouki.Kagedama.Transport;
 using Kouki.Mugura.Dispatcher;
+using Kouki.Mugura.Registry;
+using Kouki.PluginHost;
 using Kouki.Shimi.Context;
 using Kouki.Tasks;
 using Kouki.Yasabi;
@@ -32,26 +35,33 @@ public sealed class KoukiMcpTools
     private readonly TaskIntakeService _intake;
     private readonly IRouter _router;
     private readonly IContextRegistry _contexts;
+    private readonly IReadOnlyList<McpToolDescriptor> _tools;
+    private readonly IReadOnlyDictionary<string, ModuleToolDescriptor> _moduleTools;
     /// <summary>
     /// Создаёт набор инструментов.
     /// </summary>
     /// <param name="intake">Приём задач: распознаёт интент и отдаёт команду диспатчеру.</param>
     /// <param name="router">Маршрутизатор команд.</param>
     /// <param name="contexts">Реестр контекстов исполнения.</param>
+    /// <param name="modules">Отчёт плагин-хоста: модульные MCP-инструменты (T139 §2.6).</param>
+    /// <param name="registry">Реестр команд: по нему проверяются поверхности модульных инструментов.</param>
     public KoukiMcpTools(
         TaskIntakeService intake,
         IRouter router,
-        IContextRegistry contexts)
+        IContextRegistry contexts,
+        ModulesReport? modules = null,
+        CommandRegistry? registry = null)
     {
         _intake = intake ?? throw new ArgumentNullException(nameof(intake));
         _router = router ?? throw new ArgumentNullException(nameof(router));
         _contexts = contexts ?? throw new ArgumentNullException(nameof(contexts));
+        (_tools, _moduleTools) = BuildTools(modules, registry);
     }
 
     /// <summary>
-    /// Описание инструментов для <c>tools/list</c>.
+    /// Встроенные инструменты хоста — без модулей; <see cref="Tools"/> = они же плюс модульные.
     /// </summary>
-    public static IReadOnlyList<McpToolDescriptor> Tools { get; } = new[]
+    public static IReadOnlyList<McpToolDescriptor> BuiltInTools { get; } = new[]
     {
         new McpToolDescriptor(
             "kouki_add_task",
@@ -129,12 +139,17 @@ public sealed class KoukiMcpTools
     };
 
     /// <summary>
+    /// Описание инструментов для <c>tools/list</c>: встроенные и разрешённые модульные.
+    /// </summary>
+    public IReadOnlyList<McpToolDescriptor> Tools => _tools;
+
+    /// <summary>
     /// Возвращает описание инструмента по имени или <c>null</c>.
     /// </summary>
     /// <param name="name">Имя инструмента.</param>
-    public static McpToolDescriptor? Find(string name)
+    public McpToolDescriptor? Find(string name)
     {
-        foreach (McpToolDescriptor tool in Tools)
+        foreach (McpToolDescriptor tool in _tools)
         {
             if (string.Equals(tool.Name, name, StringComparison.Ordinal))
             {
@@ -146,6 +161,61 @@ public sealed class KoukiMcpTools
     }
 
     /// <summary>
+    /// Собирает список инструментов: встроенные плюс модульные, которые объявили
+    /// <see cref="IKoukiModule.McpTools"/> и чья эффективная поверхность содержит
+    /// <see cref="CommandSurfaces.Mcp"/>. Ограничение surfaces из module.json сужает
+    /// объявленную поверхность — модуль не может расширить её манифестом.
+    /// </summary>
+    private static (
+        IReadOnlyList<McpToolDescriptor> Tools,
+        IReadOnlyDictionary<string, ModuleToolDescriptor> ModuleTools) BuildTools(
+        ModulesReport? modules,
+        CommandRegistry? registry)
+    {
+        List<McpToolDescriptor> tools = new(BuiltInTools);
+        Dictionary<string, ModuleToolDescriptor> moduleTools = new(StringComparer.Ordinal);
+
+        if (modules is null || registry is null)
+        {
+            return (tools, moduleTools);
+        }
+
+        foreach (ModuleInfo module in modules.LoadedModules)
+        {
+            if (module.Module is null)
+            {
+                continue;
+            }
+
+            foreach (ModuleToolDescriptor descriptor in module.Module.McpTools)
+            {
+                string commandName = descriptor.Command ?? descriptor.Name;
+                CommandEntry? entry = registry.GetEntry(commandName);
+                if (entry is null)
+                {
+                    continue;
+                }
+
+                CommandSurfaces declared = CommandSurfaceCatalog.GetSurfaces(entry.HandlerType);
+                CommandSurfaces effective = ModuleSurfacePolicy.Effective(declared, module.Surfaces);
+                if ((effective & CommandSurfaces.Mcp) == 0)
+                {
+                    continue;
+                }
+
+                if (!moduleTools.TryAdd(descriptor.Name, descriptor))
+                {
+                    continue;
+                }
+
+                tools.Add(new McpToolDescriptor(descriptor.Name, descriptor.Description, descriptor.InputSchema));
+            }
+        }
+
+        return (tools, moduleTools);
+    }
+
+    /// <summary>
     /// Исполняет инструмент и возвращает результат в виде JSON-текста.
     /// </summary>
     /// <param name="name">Имя инструмента.</param>
@@ -154,6 +224,18 @@ public sealed class KoukiMcpTools
     public async Task<string> InvokeAsync(string name, JsonObject? arguments, CancellationToken cancellationToken = default)
     {
         JsonObject args = arguments ?? new JsonObject();
+
+        // Модульный инструмент — обёртка над командой модуля: исполняем её через общий
+        // роутер, чтобы подтверждения, контекст и журнал работали как у встроенных.
+        if (_moduleTools.TryGetValue(name, out ModuleToolDescriptor? moduleTool))
+        {
+            JsonNode routed = await _router
+                .RouteAsync(moduleTool.Command ?? name, args, _contexts.GetDefaultContext(), cancellationToken)
+                .ConfigureAwait(false);
+
+            ThrowIfError(routed);
+            return routed.ToJsonString(JsonOptions);
+        }
 
         JsonNode result = name switch
         {
@@ -173,12 +255,23 @@ public sealed class KoukiMcpTools
 
         // Команды сообщают о проблеме полем error, а не исключением: для агента это
         // такой же отказ инструмента, как и неизвестный id, — помечаем isError.
-        if (result is JsonObject payload && payload["error"] is JsonNode error && error.GetValueKind() == JsonValueKind.String)
+        ThrowIfError(result);
+
+        return result.ToJsonString(JsonOptions);
+    }
+
+    /// <summary>
+    /// Превращает поле <c>error</c> результата команды в исключение: MCP-сессия
+    /// отдаст его клиенту как <c>isError: true</c>.
+    /// </summary>
+    private static void ThrowIfError(JsonNode result)
+    {
+        if (result is JsonObject payload
+            && payload["error"] is JsonNode error
+            && error.GetValueKind() == JsonValueKind.String)
         {
             throw new InvalidOperationException(error.GetValue<string>());
         }
-
-        return result.ToJsonString(JsonOptions);
     }
 
     /// <summary>

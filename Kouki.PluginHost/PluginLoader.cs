@@ -12,6 +12,16 @@ namespace Kouki.PluginHost;
 /// </summary>
 /// <remarks>
 /// <para>
+/// Загрузка двухфазная, потому что хосту важно, <em>когда</em> сервисы модуля
+/// попадают в контейнер. <see cref="Load"/> читает манифесты, создаёт контексты
+/// загрузки, валидирует контракт и экземпляры — но ничего не регистрирует в
+/// контейнере хоста. <see cref="ApplyServices"/> вызывается после
+/// <c>AddKoukiCore</c>/<c>AddMugura</c>: сервисы каждого модуля собираются на
+/// временной коллекции, а в хост переносятся только дескрипторы тех
+/// <c>ServiceType</c>, которых у хоста ещё нет (<c>AddMugura</c> и ядро —
+/// first-wins/TryAdd-семантика). Иначе модуль перекрывал бы ядро.
+/// </para>
+/// <para>
 /// Загрузчик fail-closed на уровне модуля: сломанный модуль помечается
 /// <see cref="ModuleLoadStatus.Failed"/> и не роняет хост; остальные модули
 /// загружаются. Причина всегда попадает в <see cref="ModuleInfo.Error"/>,
@@ -23,14 +33,19 @@ namespace Kouki.PluginHost;
 /// (с версией из манифеста, а не из числа), остальные версии того же id
 /// помечаются <see cref="ModuleLoadStatus.Skipped"/> с причиной
 /// «superseded by &lt;version&gt;». Белый список хоста
-/// (<see cref="PluginLoaderOptions.EnabledModules"/>) понимает и <c>id</c>
-/// (последняя версия), и <c>id@1.2.3</c> (точная версия). Отключённый модуль
-/// id не бронирует: включённая версия того же id загрузится.
+/// (<see cref="PluginLoaderOptions.EnabledModules"/>) понимает <c>id</c>
+/// (последняя версия) и <c>id@1.2.3</c> (точная версия). Точный пин строгий:
+/// если запрошенной версии в каталоге нет, модуль с этим id не загружается и
+/// получает внятную ошибку. Отключённый модуль id не бронирует: включённая
+/// версия того же id загрузится.
 /// </para>
 /// <para>
-/// <see cref="IKoukiModule.ConfigureServices"/> вызывается на временной
-/// <see cref="ServiceCollection"/>: если модуль бросил исключение, его частичные
-/// регистрации не попадают в контейнер хоста.
+/// <see cref="IKoukiModule.ConfigureServices"/> проверяется во время
+/// <see cref="Load"/> на одноразовой коллекции: модуль, падающий в конфигурации,
+/// сразу получает <see cref="ModuleLoadStatus.Failed"/> и его сборки с командами
+/// не попадают в <see cref="ModulesReport.CommandAssemblies"/> (иначе команды
+/// нерабочего модуля оказались бы в реестре хоста). Хост применяет сервисы
+/// отдельным вызовом <see cref="ApplyServices"/>.
 /// </para>
 /// <para>
 /// Загрузчик ничего не знает о конкретных модулях: он читает <c>module.json</c>,
@@ -47,6 +62,12 @@ public sealed class PluginLoader
 
     private readonly PluginLoaderOptions _options;
     private readonly ILogger<PluginLoader>? _logger;
+
+    private readonly List<ModuleInfo> _modules = new();
+    private readonly List<LoadedModule> _loaded = new();
+
+    private ModulesReport? _report;
+    private bool _servicesApplied;
 
     /// <summary>Создаёт загрузчик.</summary>
     /// <param name="options">Каталог модулей и необязательный белый список.</param>
@@ -66,20 +87,29 @@ public sealed class PluginLoader
     }
 
     /// <summary>
-    /// Загружает все модули каталога и регистрирует их сервисы в <paramref name="services"/>.
+    /// Загружает модули каталога: манифесты, контексты загрузки, экземпляры и
+    /// проверка конфигурации. Сервисы в контейнер хоста не добавляются — для
+    /// этого есть <see cref="ApplyServices"/>.
     /// </summary>
-    /// <param name="services">Коллекция сервисов хоста.</param>
     /// <returns>Отчёт: что загружено, что пропущено и что сломалось.</returns>
-    public ModulesReport Load(IServiceCollection services)
+    /// <exception cref="InvalidOperationException">Повторный вызов <see cref="Load"/>.</exception>
+    public ModulesReport Load()
     {
-        ArgumentNullException.ThrowIfNull(services);
+        if (_report is not null)
+        {
+            throw new InvalidOperationException(
+                "Load уже вызывался: загрузчик загружает каталог один раз, повторный вызов продублировал бы регистрации.");
+        }
+
+        _modules.Clear();
+        _loaded.Clear();
 
         string modulesPath = _options.ModulesPath;
-        List<ModuleInfo> modules = new();
         if (!Directory.Exists(modulesPath))
         {
             _logger?.LogWarning("Каталог модулей {ModulesPath} не найден: загружать нечего.", modulesPath);
-            return new ModulesReport(modules);
+            _report = new ModulesReport(_modules);
+            return _report;
         }
 
         string[] manifests = Directory.EnumerateFiles(modulesPath, ManifestFileName, SearchOption.AllDirectories)
@@ -89,7 +119,7 @@ public sealed class PluginLoader
         List<ModuleCandidate> candidates = new();
         foreach (string manifestPath in manifests)
         {
-            ModuleCandidate? candidate = ReadCandidate(manifestPath, modules);
+            ModuleCandidate? candidate = ReadCandidate(manifestPath, _modules);
             if (candidate is not null)
             {
                 candidates.Add(candidate);
@@ -105,7 +135,7 @@ public sealed class PluginLoader
             {
                 _logger?.LogInformation(
                     "Модуль {Id} {Version} пропущен: enabled: false.", candidate.Id, candidate.Version);
-                modules.Add(Skipped(candidate, "Модуль отключён в module.json (enabled: false)."));
+                _modules.Add(Skipped(candidate, "Модуль отключён в module.json (enabled: false)."));
                 continue;
             }
 
@@ -113,20 +143,46 @@ public sealed class PluginLoader
             {
                 _logger?.LogInformation(
                     "Модуль {Id} {Version} пропущен: не входит в EnabledModules.", candidate.Id, candidate.Version);
-                modules.Add(Skipped(candidate, "Модуль не входит в EnabledModules хоста."));
+                _modules.Add(Skipped(candidate, "Модуль не входит в EnabledModules хоста."));
                 continue;
             }
 
             eligible.Add(candidate);
         }
 
-        // Один id — одна загруженная версия: самая старшая, либо точный пин id@version.
+        // Один id — одна загруженная версия: точный пин id@version, иначе самая старшая.
         foreach (IGrouping<string, ModuleCandidate> group in eligible
                      .GroupBy(candidate => candidate.Id, StringComparer.Ordinal)
                      .OrderBy(group => group.Key, StringComparer.Ordinal))
         {
             ModuleCandidate[] versions = group.OrderByDescending(candidate => candidate.Version).ToArray();
-            ModuleCandidate winner = SelectWinner(group.Key, versions);
+            Version[] pins = PinsFor(group.Key);
+
+            ModuleCandidate? winner;
+            if (pins.Length > 0)
+            {
+                ModuleCandidate[] pinnedVersions = versions
+                    .Where(candidate => pins.Contains(candidate.Version))
+                    .ToArray();
+
+                if (pinnedVersions.Length == 0)
+                {
+                    string requested = string.Join(", ", pins.Select(version => version.ToString()));
+                    foreach (ModuleCandidate candidate in versions)
+                    {
+                        _modules.Add(Failed(candidate,
+                            $"Запрошенная версия {requested} модуля '{candidate.Id}' не найдена в каталоге."));
+                    }
+
+                    continue;
+                }
+
+                winner = pinnedVersions[0];
+            }
+            else
+            {
+                winner = versions[0];
+            }
 
             foreach (ModuleCandidate candidate in versions)
             {
@@ -137,19 +193,107 @@ public sealed class PluginLoader
 
                 if (candidate.Version == winner.Version)
                 {
-                    modules.Add(Failed(candidate,
+                    _modules.Add(Failed(candidate,
                         $"Дубликат id модуля '{candidate.Id}': версия {candidate.Version} уже занята другим каталогом."));
                     continue;
                 }
 
-                modules.Add(Skipped(candidate,
+                _modules.Add(Skipped(candidate,
                     $"superseded by {winner.Version}: загружается версия {winner.Version}."));
             }
 
-            modules.Add(LoadCandidate(services, winner));
+            ModuleInfo info = LoadCandidate(winner);
+            _modules.Add(info);
+            if (info.Status == ModuleLoadStatus.Loaded && info.Module is not null)
+            {
+                _loaded.Add(new LoadedModule(info, info.Module));
+            }
         }
 
-        return new ModulesReport(modules);
+        _report = new ModulesReport(_modules);
+        return _report;
+    }
+
+    /// <summary>
+    /// Применяет сервисы загруженных модулей к контейнеру хоста.
+    /// </summary>
+    /// <remarks>
+    /// Вызывается после <c>AddKoukiCore</c>/<c>AddMugura</c>: модуль конфигурирует
+    /// временную <see cref="ServiceCollection"/>, а в хост копируются только
+    /// дескрипторы типов, которых у хоста нет. Это сохраняет first-wins-семантику
+    /// ядра и модулей Kouki: модуль не может перекрыть уже зарегистрированный сервис.
+    /// </remarks>
+    /// <param name="services">Коллекция сервисов хоста.</param>
+    /// <exception cref="InvalidOperationException">Вызов до <see cref="Load"/> или повторный вызов.</exception>
+    public void ApplyServices(IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        if (_report is null)
+        {
+            throw new InvalidOperationException("Сначала вызовите Load(): применять сервисы модулей нечего.");
+        }
+
+        if (_servicesApplied)
+        {
+            throw new InvalidOperationException(
+                "ApplyServices уже вызывался: повторное применение сервисов модулей запрещено.");
+        }
+
+        _servicesApplied = true;
+
+        // Типы, которые уже заняты хостом (ядро, модули Kouki, регистрации хоста):
+        // дескрипторы модуля для них не переносим — иначе модуль перекрыл бы хост.
+        var existingTypes = new HashSet<Type>(services.Select(descriptor => descriptor.ServiceType));
+        List<ModuleInfo> modules = _modules.ToList();
+
+        foreach (LoadedModule loaded in _loaded)
+        {
+            ServiceCollection staging = new();
+            try
+            {
+                loaded.Module.ConfigureServices(staging);
+            }
+            catch (Exception exception)
+            {
+                string error =
+                    $"ConfigureServices модуля упал: {exception.GetType().Name}: {exception.Message}";
+                _logger?.LogWarning("Модуль {Id} не применён: {Error}", loaded.Info.Id, error);
+
+                int index = modules.FindIndex(module =>
+                    string.Equals(module.Id, loaded.Info.Id, StringComparison.Ordinal) &&
+                    module.Version == loaded.Info.Version);
+                if (index >= 0)
+                {
+                    modules[index] = loaded.Info with
+                    {
+                        Status = ModuleLoadStatus.Failed,
+                        Error = error,
+                        Module = null,
+                        EntryAssemblyPath = null,
+                    };
+                }
+
+                continue;
+            }
+
+            foreach (IGrouping<Type, ServiceDescriptor> group in staging.GroupBy(d => d.ServiceType))
+            {
+                if (!existingTypes.Add(group.Key))
+                {
+                    continue;
+                }
+
+                foreach (ServiceDescriptor descriptor in group)
+                {
+                    services.Add(descriptor);
+                }
+            }
+        }
+
+        _modules.Clear();
+        _modules.AddRange(modules);
+        _report.Update(modules);
     }
 
     /// <summary>Читает и валидирует манифест; ошибки складывает в <paramref name="failures"/>.</summary>
@@ -211,7 +355,7 @@ public sealed class PluginLoader
         }
 
         CommandSurfaces? manifestSurfaces = manifest.Surfaces is null ? null : surfaces;
-        return new ModuleCandidate(id, version, moduleDirectory, manifest, surfaces, manifestSurfaces);
+        return new ModuleCandidate(id, version, moduleDirectory, manifest, manifestSurfaces);
     }
 
     /// <summary>Проверяет модуль по белому списку хоста: <c>id</c> или <c>id@version</c>.</summary>
@@ -247,42 +391,31 @@ public sealed class PluginLoader
         return false;
     }
 
-    /// <summary>Выбирает версию: точный пин из белого списка, иначе самую старшую.</summary>
-    private ModuleCandidate SelectWinner(string id, ModuleCandidate[] versions)
+    /// <summary>Точные пины <c>id@version</c> из белого списка хоста.</summary>
+    private Version[] PinsFor(string id)
     {
-        ModuleCandidate? pinned = null;
-        foreach (ModuleCandidate candidate in versions)
+        List<Version> pins = new();
+        string prefix = $"{id}@";
+
+        foreach (string? raw in _options.EnabledModules)
         {
-            if (!IsVersionPinned(id, candidate.Version))
+            string entry = raw?.Trim() ?? string.Empty;
+            if (!entry.StartsWith(prefix, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            if (pinned is null || candidate.Version > pinned.Version)
+            if (Version.TryParse(entry[prefix.Length..], out Version? version))
             {
-                pinned = candidate;
+                pins.Add(version);
             }
         }
 
-        return pinned ?? versions[0];
+        return pins.ToArray();
     }
 
-    /// <summary>Есть ли в белом списке точный пин <c>id@version</c>.</summary>
-    private bool IsVersionPinned(string id, Version version)
-    {
-        foreach (string? raw in _options.EnabledModules)
-        {
-            if (string.Equals(raw?.Trim(), $"{id}@{version}", StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Загружает выбранную версию модуля.</summary>
-    private ModuleInfo LoadCandidate(IServiceCollection services, ModuleCandidate candidate)
+    /// <summary>Загружает выбранную версию модуля (без регистрации сервисов в хосте).</summary>
+    private ModuleInfo LoadCandidate(ModuleCandidate candidate)
     {
         string id = candidate.Id;
         Version version = candidate.Version;
@@ -353,7 +486,10 @@ public sealed class PluginLoader
                 return Failed(candidate, "Модуль вернул null вместо CommandAssemblies.");
             }
 
-            // Атомарность: модуль конфигурирует временную коллекцию, в хост переносим только успех.
+            // Проверка конфигурации: модуль, падающий в ConfigureServices, не должен
+            // попасть в CommandAssemblies — команды сломанного модуля в реестре хоста
+            // вводили бы в заблуждение (сервисы-то не применились). Сам перенос
+            // дескрипторов делает ApplyServices; здесь — одноразовая коллекция.
             ServiceCollection staging = new();
             try
             {
@@ -363,11 +499,6 @@ public sealed class PluginLoader
             {
                 return Failed(candidate,
                     $"ConfigureServices модуля упал: {exception.GetType().Name}: {exception.Message}");
-            }
-
-            foreach (ServiceDescriptor descriptor in staging)
-            {
-                services.Add(descriptor);
             }
 
             _logger?.LogInformation("Модуль {Id} {Version} загружен из {Path}.", id, version, entryAssemblyPath);
@@ -400,6 +531,8 @@ public sealed class PluginLoader
         Version Version,
         string ModuleDirectory,
         ModuleManifest Manifest,
-        CommandSurfaces Surfaces,
         CommandSurfaces? ManifestSurfaces);
+
+    /// <summary>Загруженный модуль, чьи сервисы ещё нужно применить.</summary>
+    private sealed record LoadedModule(ModuleInfo Info, IKoukiModule Module);
 }
