@@ -13,9 +13,10 @@ dotnet build   Kouki.slnx --no-restore -m:1 -nodeReuse:false     # 0 ошибо�
 - **Офлайн-окружение:** `dotnet restore` без флагов может падать молча («Ошибок: 0», код 1) —
   это многонодовый MSBuild, которому запрещены named pipes. Всегда `-m:1 -nodeReuse:false`.
 - **Тесты ядра:** на Linux/сервере и в CI — обычный `dotnet test`, `[Theory]` разрешены и исполняются
-  (на 18.11.2026 после T145 П4 — **491 тест**; ядро без модулей и без wake-телеметрии). Сквозные тесты ядро+модули —
-  отдельный репозиторий `../kouki-integration-tests` (**249**), тесты модулей — в их репозиториях
-  (`modules/kouki-module-*/tests`). В песочнице Windows `dotnet test` недоступен
+  (на 18.11.2026 после T149 — **475 тестов**; ядро без модулей, wake-телеметрии и слуха). Сквозные тесты ядро+модули —
+  отдельный репозиторий `../kouki-integration-tests` (**252**), тесты модулей — в их репозиториях
+  (`modules/kouki-module-*/tests`, всего 219: tasks 35, reminders 14, questions 8, journal 1,
+  dashboard 20, obsidian 37, telemetry 61, un 43 (46 со сборкой sherpa)). В песочнице Windows `dotnet test` недоступен
   (testhost падает на `OpenProcess`), там вспомогательный раннер `_scratch\testrun`, запуск
   `dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll`. Он исполняет только
   `[Fact]`, поэтому тест, который должен идти и на Windows, пиши `[Fact]` с циклом внутри.
@@ -23,10 +24,10 @@ dotnet build   Kouki.slnx --no-restore -m:1 -nodeReuse:false     # 0 ошибо�
   `obj`: иначе раннер падает `FileNotFoundException` на старой копии.
 - **Добавил новый файл тестов — пересобери раннер** (`dotnet build _scratch\testrun\testrun.csproj`):
   он держит свою копию `Kouki.Tests.dll`, и без пересбора новые тесты молча не попадут в прогон.
-- **Распознавание речи** включается флагом и требует его и на restore, и на build:
-  `dotnet restore Kouki.Kagedama.Api\Kouki.Kagedama.Api.csproj -p:KoukiEnableSherpa=true -m:1 -nodeReuse:false`,
-  затем `dotnet build … --no-restore -p:KoukiEnableSherpa=true -m:1 -nodeReuse:false`.
-  Готовая команда — `tools\run-server.ps1` (собирает с флагом и поднимает сервер).
+- **Слух (T149) — модуль `un`**, в ядре его нет: ядро собирается и тестируется без `sherpa-onnx`.
+  Модуль `un` без пакета собирается на 503-заглушках; рабочий слух — `dotnet test/build`
+  в `modules/kouki-module-un` с `-p:KoukiEnableSherpa=true` (и на restore, и на build).
+  Stage с рабочим слухом — `bash tools/stage-modules.sh --with-sherpa` (или `KOUKI_SHERPA=1`).
 - **Модели** (`models\asr`, `models\tts`) не коммитятся, качаются
   `scripts\fetch-asr-model.ps1` и `scripts\fetch-tts-model.ps1`.
 
@@ -66,7 +67,8 @@ bash deploy/deploy-all-modules.sh --keep-old
 - Модули ссылаются на ядро через `../../Kouki/<lib>.csproj` (свойство `KoukiRoot`); сборка
   модуля требует чекаута ядра рядом. После мержа ядра в master `KoukiRoot` по умолчанию верен.
 - Живой смоук: Api с `Kouki__ModulesPath=<stage>` и `Kouki__EnabledModules=...`; без
-  `ModulesPath` ядро стартует с пустым `health.modules` (штатное состояние).
+  `ModulesPath` ядро стартует с пустым `health.modules` (штатное состояние). Слух требует
+  загруженного `un` и stage, собранного с `--with-sherpa`; иначе `/api/transcribe|speech` → 503.
 
 ### Хуки и гарды: что гоняется
 
