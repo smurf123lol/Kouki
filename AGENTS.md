@@ -18,21 +18,23 @@ Kouki.Mugura           — команды: атрибуты, реестр, фа�
 Kouki.Un               — распознавание речи (sherpa-onnx, включается флагом сборки)
 Kouki.Adapters.Console — адаптеры окружения (консоль: файлы, терминал)
 Kouki.Yasabi           — понимание фразы: правила, журнал вердиктов, маршрут «интент → команда»
-Kouki.Kagedama.Contracts — интерфейсы данных и контракт модуля `IKoukiModule` (без зависимостей вообще)
+Kouki.Kagedama.Contracts — интерфейсы данных и контракт модуля `IKoukiModule` (без `ProjectReference`; единственный пакет — DI.Abstractions для `ConfigureServices`)
 Kouki.Kagedama.Data    — SQLite: задачи, журнал, действия, состояние
 Kouki.PluginHost       — загрузчик модулей: `PluginLoader`, `ModulesReport`, `IKoukiWebModule`
 Kouki.Kagedama.Transport — DTO/ApiMapping ответов (Contracts + Yasabi), общая библиотека хостов и модулей
 Kouki.Kagedama         — только композиция: `KoukiHosting` (AddKoukiCore/InitializeKouki),
                          `KoukiPaths`, `ConsoleContextBuilder`; ProjectReference на модули у неё нет
-Kouki.Kagedama.Api / .Mcp / Kotae / Kouki.Kagedama.Bot — хосты (composition root: `AddKoukiCore` + загрузка модулей)
+Kouki.Kotae           — ответчик на вопросы (Gemini/OpenAI/disabled); refs только `Contracts`, `AddKotae` — в композиции
+Kouki.Kagedama.Api / .Mcp / .Bot — хосты (composition root: `AddKoukiCore` + загрузка модулей)
 ```
 
 > Модули предметки (`tasks`, `reminders`, `questions`, `journal`, `dashboard`, `obsidian`) — **вне этого
 > репозитория**: отдельные репозитории в `../modules/kouki-module-<id>`. В графе ядра их нет; связь
 > односторонняя — модуль ссылается на библиотеки ядра, ядро на модуль — никогда.
 
-Правила: `Contracts` не ссылается ни на что; `Data` и `Yasabi` ссылаются на `Contracts`;
-`Kagedama.Transport` — на `Contracts` и `Yasabi`; ядро (`Shimi`, `Mugura`, `Un`,
+Правила: `Contracts` не имеет `ProjectReference` (единственный пакет — `DI.Abstractions` для
+`ConfigureServices`); `Data` ссылается на `Contracts`; `Yasabi` — на `Contracts`, `Mugura` и
+`Shimi`; `Kagedama.Transport` — на `Contracts` и `Yasabi`; ядро (`Shimi`, `Mugura`, `Un`,
 `Adapters.Console`, `PluginHost`) не знает про предметку. Модуль (`modules/kouki-module-<id>`)
 ссылается только на ядро: `Shimi`, `Mugura`, `Kouki.Kagedama.Contracts`, а при веб-эндпоинтах —
 ещё `PluginHost` (+ `FrameworkReference Microsoft.AspNetCore.App`); `tasks` дополнительно на
