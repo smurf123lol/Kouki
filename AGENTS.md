@@ -91,8 +91,9 @@ questions, journal, dashboard, obsidian) живут отдельными реп�
   `entryAssembly` в манифесте не обязан совпадать с `id`, `.deps.json` — по `entryAssembly`.
 - Поверхности команд — атрибут `[CommandSurface(CommandSurfaces.Mcp | CommandSurfaces.Public)]`;
   без него команда `Internal` (только внутри модуля). `Api` — generic `POST /api/command`,
-  `Mcp` — `tools/list` через `McpTools` модуля; `Public` — заявка на межмодульные вызовы через
-  общий реестр (`ICommandAccessPolicy` в `Contracts`, в хостах пока не подключён — задел);
+  `Mcp` — `tools/list` через `McpTools` модуля; `Public` — межмодульные вызовы через общий
+  реестр (`ICommandAccessPolicy` подключена в `AddCommandGuards`; host вызывает всё, чужой
+  модуль — только `Public`, иначе `command_forbidden`);
   `module.json.surfaces` может только сужать. Подтверждение — только явное
   `[Command(..., RequiresConfirmation = true)]`, автоматического «Dangerous/Admin ⇒ подтверждение» нет.
 - Раскладка репозитория модуля: `modules/kouki-module-<id>/` — `src/Kouki.<Id>/`,
@@ -109,8 +110,44 @@ questions, journal, dashboard, obsidian) живут отдельными реп�
   `Kouki__EnabledModules=tasks,reminders,questions,journal,dashboard,obsidian`.
 - Правки модуля — в репозитории модуля, коммит там же; `Kouki.slnx`, `Kouki.Tests` и ядро
   не трогаются. Сквозные тесты ядро+модули — в `../kouki-integration-tests`.
-- DI — общий контейнер: `ConfigureServices` идемпотентен, ядро не перекрывается (host wins).
+- DI — общий контейнер: `ConfigureServices` идемпотентен, ядро не перекрывается (host wins);
+  исключение — коллекции: `IHookProvider`, `IHostedService`, `ICommandHandler<>`,
+  `ICommandValidator<>` копятся из всех модулей (`PluginLoader.IsMultiRegistration`).
 - Инструкция целиком — `../kouki-knowledge/docs/modules/how-to-create.md`.
+
+## Хуки: единственная дверь чтения (T144)
+
+Внешние клиенты (дашборд, скрипты, станция) читают данные **только** через `GET /api/hooks` и
+`GET /api/hooks/{hook}`; прямые предметные эндпоинты модулей для чтения наружу не используются.
+Голова конверта — правила ядра, тело (`data`) — модуля; формат, ETag/304, коды ошибок и
+страницы хуков — `../kouki-knowledge/docs/hooks/README.md`, архитектура —
+`../kouki-knowledge/docs/core/hooks.md`.
+
+- Хук объявляется в `module.json` → `capabilities.hooks.provide`; дескриптор — `IKoukiModule.Hooks`
+  (`IHookModule`), провайдер — `IHookProvider`; читатель чужого хука — `IHookReader`
+  (только при `capabilities.hooks.read`, keyed `module:<id>`).
+- Хостовые хуки `system.health` (ttl 15 с) и `modules.info` (ttl 5 с) объявляет Api-хост
+  (`Kouki.Kagedama.Api/Api/HostHooks.cs`), readers `["host"]` — модулям недоступны; MCP-хост
+  хостовых хуков не отдаёт.
+- `snapshot` обязан менять `seq` при изменении `data`; `append` двигает `nextCursor`;
+  клиент опрашивает не чаще `ttlMs` (эталон — дашборд: `POLL_FLOOR_MS = 1000` + `If-None-Match`).
+- Параметризованные чтения и любые записи — `POST /api/command` (публичная поверхность
+  `Api`); `?confirm=true` — только для команд с `RequiresConfirmation`.
+- MCP: `tools/list` = 3 builtin (`kouki_context`, `hooks_list`, `hook_read`) + модульные
+  инструменты; `kouki_telemetry` теперь модульный инструмент телеметрии со схемой
+  `{kind, count, items}` (не прежняя сводка по часам).
+
+## Гарды ядра (T144 П2)
+
+- **`/api/*` fail-closed.** Открыты только `/api/health` (точное совпадение) и префиксы из
+  `Kouki:PublicPaths`; не-`/api` (статика) открыта. `/api/hooks*` публичным не становится.
+- **`ICommandAccessPolicy` подключена** в Api/Mcp (`AddCommandGuards`): host вызывает всё,
+  чужой модуль — только команды с `Public`, иначе `command_forbidden`; `Internal` наружу не светится.
+- **`SharedAssemblyPolicy`** держит общими `Kouki.Yasabi`, `Kouki.Un`, `Kouki.Kagedama.Transport`,
+  `Kouki.Kagedama.Data`, `Kouki.Kotae`, `Kouki.Kagedama`, `Kouki.Adapters.Console` — приватные
+  копии в stage ломают DI, их быть не должно.
+- **Дубли имён команд** (между модулями или внутри модуля) → модуль `failed`
+  с `duplicate_command:<name>`; хост продолжает старт, ошибка видна в `health.modules`.
 
 ## Где что менять
 
@@ -123,7 +160,8 @@ questions, journal, dashboard, obsidian) живут отдельными реп�
 | HTTP-эндпоинт модуля (задачи/напоминания/вопросы/журнал) | в репо модуля: `src/Kouki.<Id>/Web/<Id>WebEndpoints.cs` (`MapEndpoints` из `IKoukiWebModule`); хост оставляет `/api/health`, `/api/command`, `/api/context`, `/api/classifiers`, `/api/speech`, `/api/transcribe`, `/api/firmware*` |
 | новый эндпоинт ядра | `Kouki.Kagedama.Api/Api/ApiEndpoints.cs` + DTO в `Kouki.Kagedama.Contracts/Api/ApiContracts.cs`; бизнес-логику — в модуль |
 | статика дашборда | `../modules/kouki-module-dashboard/src/Kouki.Dashboard/wwwroot` |
-| новый MCP-инструмент | в репо модуля: дескриптор в `<Id>Module.McpTools`, обёртка-команда с `[CommandSurface(CommandSurfaces.Mcp)]`; встроенные ядра (`kouki_context`, `kouki_telemetry`) — `Kouki.Kagedama.Mcp/KoukiMcpTools.cs` |
+| новый хук (дверь чтения) | в репо модуля: дескриптор в `<Id>Module.Hooks` (`IHookModule`), провайдер `IHookProvider` в `ConfigureServices`, `capabilities.hooks.provide` в `module.json`, страница `docs/hooks/<hook>.md` в банке — правила `../kouki-knowledge/docs/hooks/README.md`; хостовые хуки — `Kouki.Kagedama.Api/Api/HostHooks.cs` |
+| новый MCP-инструмент | в репо модуля: дескриптор в `<Id>Module.McpTools`, обёртка-команда с `[CommandSurface(CommandSurfaces.Mcp)]`; встроенные ядра — `kouki_context`, `hooks_list`, `hook_read` в `Kouki.Kagedama.Mcp/KoukiMcpTools.cs` (`kouki_telemetry` — в модуле телеметрии) |
 | правило классификации | `Kouki.Yasabi/RuleIntentClassifier.cs` (`DefaultRules`) |
 | конфигурация | `KoukiServerOptions` (+ `appsettings.json`), секция `Kouki` одна на все хосты |
 | схема БД | `Kouki.Kagedama.Data/DatabaseInitializer.cs` (схема идемпотентна) |

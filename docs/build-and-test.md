@@ -13,8 +13,8 @@ dotnet build   Kouki.slnx --no-restore -m:1 -nodeReuse:false     # 0 ошибо�
 - **Офлайн-окружение:** `dotnet restore` без флагов может падать молча («Ошибок: 0», код 1) —
   это многонодовый MSBuild, которому запрещены named pipes. Всегда `-m:1 -nodeReuse:false`.
 - **Тесты ядра:** на Linux/сервере и в CI — обычный `dotnet test`, `[Theory]` разрешены и исполняются
-  (на 18.11.2026 после T142 — **439 тестов**; ядро без модулей). Сквозные тесты ядро+модули —
-  отдельный репозиторий `../kouki-integration-tests` (**248**), тесты модулей — в их репозиториях
+  (на 18.11.2026 после T144 — **488 тестов**; ядро без модулей). Сквозные тесты ядро+модули —
+  отдельный репозиторий `../kouki-integration-tests` (**249**), тесты модулей — в их репозиториях
   (`modules/kouki-module-*/tests`). В песочнице Windows `dotnet test` недоступен
   (testhost падает на `OpenProcess`), там вспомогательный раннер `_scratch\testrun`, запуск
   `dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll`. Он исполняет только
@@ -67,3 +67,18 @@ bash deploy/deploy-all-modules.sh --keep-old
   модуля требует чекаута ядра рядом. После мержа ядра в master `KoukiRoot` по умолчанию верен.
 - Живой смоук: Api с `Kouki__ModulesPath=<stage>` и `Kouki__EnabledModules=...`; без
   `ModulesPath` ядро стартует с пустым `health.modules` (штатное состояние).
+
+### Хуки и гарды: что гоняется
+
+- `Kouki.Tests/PluginHost/HooksTests.cs` — валидация конверта, readers, limit-кламп, TTL-кэш,
+  ETag/304, keyed `IHookReader`, `ApplyServices` копит `IHookProvider` из всех модулей
+  (фикстуры `HookModule` и `HookModuleB`).
+- `Kouki.Tests/Api/HostHooksTests.cs` — `system.health`/`modules.info` (descriptor, тело, reader).
+- `Kouki.Tests/ApiAuthTests.cs` — fail-closed `/api/*`, `/api/health` точным совпадением,
+  `PublicPaths`, статика.
+- `Kouki.Tests/PluginHost/CommandGuardTests.cs` — `ICommandAccessPolicy` (host/module/forbidden),
+  дубли команд между модулями и внутри модуля (`duplicate_command:<name>`).
+- `Kouki.Tests/PluginHost/SharedAssemblyPolicyTests.cs` — общие сборки ядра, включая
+  `Kagedama.Data`/`Kotae`/`Kagedama`/`Adapters.Console`.
+- Сквозные: `../kouki-integration-tests` — дашборд на хуках и `/api/command`, MCP-инструменты,
+  `ApiCommandRouteTests`; харнесс дашборда исполняет `app.js` в node с поддельным DOM.
