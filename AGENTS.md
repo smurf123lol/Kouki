@@ -210,16 +210,18 @@ questions, journal, dashboard, obsidian, telemetry, un) живут отдель�
 
 Изменение поведения — это не только код:
 
-1. `notes-updated\Архитектура\Архитектурная заметка.md` и `notes-updated\Архитектура\датафлоу и типизация.md`
-   (воркспейс) — как устроено сейчас;
+1. `../kouki-knowledge/docs/notes/architecture/Архитектурная заметка.md` и
+   `../kouki-knowledge/docs/notes/architecture/датафлоу и типизация.md` — как устроено сейчас;
 2. `notes-updated\Задачи Kouki.md` — статус задачи (✅/🟡/⛔) и дата;
 3. `README.md` — разделы, которые читает новый человек;
 4. `docfx_project/docs/architecture.md` и `dataflow.md` — если менялись контракты.
-5. `../kouki-knowledge` — пересобрать банк (`bash ../kouki-knowledge/tools/build-bank.sh`), если менялись заметки или контракты; зеркало `src/notes` не править руками.
+5. `../kouki-knowledge/docs/...` — документация и спецификации правятся **только в банке**
+   (зеркала и синка нет, T153); после правок пересобрать `bash ../kouki-knowledge/tools/build-bank.sh`
+   и закоммитить в репозитории банка (`bank: <что>`).
 
 ## Подробные правила
 
 - **Инварианты** (14 штук, дословно) → `docs/invariants.md`.
 - **Сборка и тесты** (офлайн-окружение, `--artifacts-path`, раннер Windows) → `docs/build-and-test.md`.
 - **Порядок работы** (шесть шагов, роли и ревью, worktree, спецификация, сервер/DSH) → `docs/workflow.md`.
-- **Банк знаний** (собранный docfx-сайт из этих правил и заметок) → `../kouki-knowledge` (`bash tools/build-bank.sh`).
+- **Документация и спеки** — единственное место: банк знаний `../kouki-knowledge` (docfx; сборка `bash tools/build-bank.sh`, публикация `http://192.168.1.157:5312`; зеркал нет).
