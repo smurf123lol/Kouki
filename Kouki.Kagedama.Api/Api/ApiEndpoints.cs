@@ -65,7 +65,6 @@ public static class ApiEndpoints
         api.MapGet("/api/firmware/image", firmwareImageHandler);
         api.MapPost("/api/command", commandHandler);
 
-        endpoints.MapWakeTelemetryApi();
         endpoints.MapHookEndpoints();
 
         return endpoints;

@@ -216,9 +216,6 @@ string? voiceFallbackReason = speech.VoiceFallbackReason;
 
 // Срок хранения аудио — настройка (Kouki:AudioRetentionDays, по умолчанию 30 дней).
 
-builder.Services.AddSingleton(System.Threading.Channels.Channel.CreateUnbounded<string>(new System.Threading.Channels.UnboundedChannelOptions { SingleReader = true }));
-builder.Services.AddHostedService<WakeTelemetryVadWorker>();
-
 WebApplication app = builder.Build();
 
 KoukiServerOptions options = app.Services.GetRequiredService<IOptions<KoukiServerOptions>>().Value;
