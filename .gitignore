@@ -367,9 +367,6 @@ obj/
 *.user
 *.suo
 
-# docfx build output and generated API metadata
-docfx_project/_site/
-docfx_project/api/
 _site/
 
 # Модели распознавания (скачиваются scripts/fetch-asr-model.ps1)
