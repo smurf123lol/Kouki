@@ -358,7 +358,7 @@ public sealed class HookRegistry : IHookRegistry
             effective.Cursor ?? string.Empty,
             limit.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-        if (descriptor.TtlMs > 0 && _cache.TryGetValue(cacheKey, out CacheEntry? cached))
+        if (!query.Force && descriptor.TtlMs > 0 && _cache.TryGetValue(cacheKey, out CacheEntry? cached))
         {
             if (cached.ExpiresAt > _time.GetUtcNow())
             {

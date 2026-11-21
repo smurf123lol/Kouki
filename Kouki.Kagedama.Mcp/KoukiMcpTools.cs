@@ -255,7 +255,16 @@ public sealed class KoukiMcpTools
         var hooks = new JsonArray();
         foreach (HookDescriptor descriptor in _hooks?.Descriptors ?? Array.Empty<HookDescriptor>())
         {
-            hooks.Add(new JsonObject
+            // T164: Виджеты дашборда (с блоком card) в MCP не отдаются, если явно не указан target == "mcp"
+            if (descriptor.InitContext is { } init)
+            {
+                if (init["card"] is not null && !string.Equals(init["target"]?.GetValue<string>(), "mcp", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+            }
+
+            var item = new JsonObject
             {
                 ["hook"] = descriptor.Name,
                 ["owner"] = descriptor.Owner,
@@ -266,7 +275,14 @@ public sealed class KoukiMcpTools
                 ["readers"] = new JsonArray(descriptor.Readers.Select(reader => (JsonNode?)reader).ToArray()),
                 ["docsPath"] = descriptor.DocsPath,
                 ["maxLimit"] = descriptor.MaxLimit,
-            });
+            };
+
+            if (descriptor.InitContext is not null)
+            {
+                item["initContext"] = descriptor.InitContext.DeepClone();
+            }
+
+            hooks.Add(item);
         }
 
         return new JsonObject { ["hooks"] = hooks };
