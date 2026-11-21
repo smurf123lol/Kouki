@@ -231,11 +231,25 @@ app.Use(async (context, next) =>
     IHeaderDictionary headers = context.Response.Headers;
     headers["X-Content-Type-Options"] = "nosniff";
     headers["Referrer-Policy"] = "no-referrer";
-    headers["X-Frame-Options"] = "DENY";
-    headers["Content-Security-Policy"] =
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: data:; img-src 'self' data:; " +
-        "connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; " +
-        "frame-ancestors 'none'; object-src 'none'";
+
+    bool isApi = context.Request.Path.StartsWithSegments("/api");
+    if (isApi)
+    {
+        headers["X-Frame-Options"] = "DENY";
+        headers["Content-Security-Policy"] =
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: data:; img-src 'self' data:; " +
+            "connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; " +
+            "frame-ancestors 'none'; object-src 'none'";
+    }
+    else
+    {
+        // Веб-оболочка дашборда и отдельные виджеты/тайлы разрешают встраивание во фреймы (Homarr, порталы и др.)
+        headers["Content-Security-Policy"] =
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: data:; img-src 'self' data:; " +
+            "connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; " +
+            "frame-ancestors *; object-src 'none'";
+    }
+
     await next(context);
 });
 
