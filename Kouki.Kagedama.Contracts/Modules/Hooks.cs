@@ -42,6 +42,7 @@ public enum HookMode
 /// <param name="Readers">Кто может читать: <c>host</c>, <c>*</c>, <c>module:&lt;id&gt;</c>.</param>
 /// <param name="DocsPath">Путь к странице банка знаний с описанием тела (необязательно).</param>
 /// <param name="MaxLimit">Максимальный <c>limit</c> чтения; кламп <c>1..MaxLimit</c>.</param>
+/// <param name="InitContext">Паспорт хука: схема, Adaptive Card шаблон, настройки опроса (необязательно).</param>
 public sealed record HookDescriptor(
     string Name,
     string Owner,
@@ -51,7 +52,8 @@ public sealed record HookDescriptor(
     string Auth,
     IReadOnlyList<string> Readers,
     string? DocsPath = null,
-    int MaxLimit = 200);
+    int MaxLimit = 200,
+    JsonObject? InitContext = null);
 
 /// <summary>
 /// Запрос чтения хука: параметры страницы ленты.
@@ -59,7 +61,8 @@ public sealed record HookDescriptor(
 /// <param name="Since">Нижняя граница выборки (формат определяет модуль-владелец).</param>
 /// <param name="Cursor">Курсор следующей страницы ленты.</param>
 /// <param name="Limit">Сколько записей вернуть; хост клампит по дескриптору.</param>
-public sealed record HookQuery(string? Since = null, string? Cursor = null, int? Limit = null);
+/// <param name="Force">Принудительное чтение в обход TTL-кэша.</param>
+public sealed record HookQuery(string? Since = null, string? Cursor = null, int? Limit = null, bool Force = false);
 
 /// <summary>
 /// Конверт ответа хука: голова ядра + свободное тело модуля.

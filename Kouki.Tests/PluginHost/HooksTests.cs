@@ -190,6 +190,41 @@ public sealed class HooksTests : PluginHostTestBase
     }
 
     [Fact]
+    public async Task Force_query_bypasses_cache_within_ttl()
+    {
+        ManualTimeProvider time = new();
+        CountingProvider provider = new(StateHook, mode: HookMode.Snapshot, ttlMs: 1000);
+        HookRegistry registry = NewRegistry(out _, provider, time);
+
+        await registry.ReadAsync(StateHook, HookCallers.Host, new HookQuery(), CancellationToken.None);
+        await registry.ReadAsync(StateHook, HookCallers.Host, new HookQuery(), CancellationToken.None);
+        Assert.Equal(1, provider.Calls);
+
+        // Force = true сбрасывает проверку кэша и вызывает провайдер даже при неистекшем TTL
+        await registry.ReadAsync(StateHook, HookCallers.Host, new HookQuery(Force: true), CancellationToken.None);
+        Assert.Equal(2, provider.Calls);
+    }
+
+    [Fact]
+    public void HookDescriptor_supports_optional_InitContext()
+    {
+        var init = new JsonObject
+        {
+            ["poll"] = false,
+            ["card"] = new JsonObject { ["type"] = "AdaptiveCard" }
+        };
+
+        var descriptor = new HookDescriptor(
+            "demo.card", "demo", 1, HookMode.Snapshot, 1000, HookAuth.Host,
+            new[] { HookCallers.Host },
+            InitContext: init);
+
+        Assert.NotNull(descriptor.InitContext);
+        Assert.False(descriptor.InitContext["poll"]!.GetValue<bool>());
+        Assert.Equal("AdaptiveCard", descriptor.InitContext["card"]!["type"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void ETag_is_stable_and_depends_on_head()
     {
         HookDescriptor descriptor = DescriptorOf(StateHook);
@@ -617,6 +652,90 @@ public sealed class HooksTests : PluginHostTestBase
             : HookErrorCodes.Unavailable, body);
         await app.StopAsync();
         await app.DisposeAsync();
+    }
+
+
+
+    [Fact]
+    public async Task Hooks_endpoint_force_bypasses_etag_304()
+    {
+        CountingProvider provider = new(StateHook, HookMode.Snapshot, ttlMs: 1000);
+        HookRegistry registry = NewRegistry(out _, provider);
+        (WebApplication app, HttpClient client) = await StartHookHostAsync(registry);
+
+        HttpResponseMessage first = await client.GetAsync($"/api/hooks/{StateHook}");
+        Assert.Equal(System.Net.HttpStatusCode.OK, first.StatusCode);
+        string etag = first.Headers.ETag!.Tag;
+
+        HttpRequestMessage notModifiedRequest = new(HttpMethod.Get, $"/api/hooks/{StateHook}");
+        notModifiedRequest.Headers.TryAddWithoutValidation("If-None-Match", etag);
+        HttpResponseMessage notModifiedResponse = await client.SendAsync(notModifiedRequest);
+        Assert.Equal(System.Net.HttpStatusCode.NotModified, notModifiedResponse.StatusCode);
+
+        HttpRequestMessage forceRequest = new(HttpMethod.Get, $"/api/hooks/{StateHook}?force=true");
+        forceRequest.Headers.TryAddWithoutValidation("If-None-Match", etag);
+        HttpResponseMessage forceResponse = await client.SendAsync(forceRequest);
+        Assert.Equal(System.Net.HttpStatusCode.OK, forceResponse.StatusCode);
+
+        await app.StopAsync();
+        await app.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Mcp_HooksList_filters_card_widgets_unless_target_is_mcp()
+    {
+        var cardWidget = new HookDescriptor(
+            "test.widget", "test", 1, HookMode.Snapshot, 1000, HookAuth.Host,
+            new[] { HookCallers.Host },
+            InitContext: new JsonObject { ["card"] = new JsonObject { ["type"] = "AdaptiveCard" } });
+
+        var mcpHook = new HookDescriptor(
+            "test.mcphook", "test", 1, HookMode.Snapshot, 1000, HookAuth.Host,
+            new[] { HookCallers.Host },
+            InitContext: new JsonObject { ["target"] = "mcp" });
+
+        var plainHook = new HookDescriptor(
+            "test.plain", "test", 1, HookMode.Snapshot, 1000, HookAuth.Host,
+            new[] { HookCallers.Host });
+
+        SimpleHookRegistry registry = new(new[] { cardWidget, mcpHook, plainHook });
+
+        Kouki.Kagedama.Mcp.KoukiMcpTools tools = new(
+            new DummyRouter(),
+            new Kouki.Shimi.Context.ContextRegistry(),
+            new ModulesReport(Array.Empty<ModuleInfo>()),
+            new Kouki.Mugura.Registry.CommandRegistry(Array.Empty<System.Reflection.Assembly>()),
+            registry);
+
+        string json = await tools.InvokeAsync("hooks_list", null, CancellationToken.None);
+        var parsed = JsonNode.Parse(json)!;
+        var hooks = parsed["hooks"]!.AsArray();
+
+        Assert.DoesNotContain(hooks, h => h!["hook"]!.GetValue<string>() == "test.widget");
+        Assert.Contains(hooks, h => h!["hook"]!.GetValue<string>() == "test.mcphook");
+        Assert.Contains(hooks, h => h!["hook"]!.GetValue<string>() == "test.plain");
+    }
+
+    private sealed class SimpleHookRegistry(IReadOnlyList<HookDescriptor> descriptors) : IHookRegistry
+    {
+        public IReadOnlyList<HookDescriptor> Descriptors => descriptors;
+
+        public ValueTask<HookEnvelope> ReadAsync(
+            string hook,
+            string caller,
+            HookQuery query,
+            CancellationToken cancellationToken)
+            => throw new NotImplementedException();
+    }
+
+    private sealed class DummyRouter : Kouki.Mugura.Dispatcher.IRouter
+    {
+        public Task<JsonNode> RouteAsync(
+            string commandName,
+            JsonNode? argument,
+            Kouki.Shimi.Context.IExecutionContext? context = null,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<JsonNode>(new JsonObject());
     }
 
     private static HookRegistry NewRegistry(

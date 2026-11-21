@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Kouki.Kagedama.Contracts.Modules;
 using Kouki.PluginHost;
 using Microsoft.AspNetCore.Http;
@@ -51,25 +52,30 @@ public static class HookEndpoints
             CancellationToken cancellationToken,
             string? since = null,
             string? cursor = null,
-            int? limit = null) =>
+            int? limit = null,
+            bool force = false) =>
         {
             try
             {
+                bool isForce = force || http.Request.Headers.CacheControl.ToString().Contains("no-cache", StringComparison.OrdinalIgnoreCase);
                 IHookRegistry hooks = http.RequestServices.GetRequiredKeyedService<IHookRegistry>(HookCallers.Host);
                 HookEnvelope envelope = await hooks.ReadAsync(
                     name,
                     HookCallers.Host,
-                    new HookQuery(since, cursor, limit),
+                    new HookQuery(since, cursor, limit, isForce),
                     cancellationToken).ConfigureAwait(false);
 
                 string etag = HookETags.Of(envelope);
                 http.Response.Headers.ETag = etag;
                 http.Response.Headers.CacheControl = $"private, max-age={Math.Max(0, envelope.TtlMs / 1000)}";
 
-                string ifNoneMatch = http.Request.Headers.IfNoneMatch.ToString();
-                if (ifNoneMatch.Contains(etag, StringComparison.OrdinalIgnoreCase))
+                if (!isForce)
                 {
-                    return Results.StatusCode(StatusCodes.Status304NotModified);
+                    string ifNoneMatch = http.Request.Headers.IfNoneMatch.ToString();
+                    if (ifNoneMatch.Contains(etag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Results.StatusCode(StatusCodes.Status304NotModified);
+                    }
                 }
 
                 return Results.Text(
@@ -107,7 +113,8 @@ public static class HookEndpoints
         descriptor.Auth,
         descriptor.Readers,
         descriptor.DocsPath,
-        descriptor.MaxLimit);
+        descriptor.MaxLimit,
+        descriptor.InitContext);
 }
 
 /// <summary>Ответ <c>GET /api/hooks</c>: дескрипторы без данных.</summary>
@@ -124,6 +131,7 @@ public sealed record HookListResponse(IReadOnlyList<HookListItem> Hooks);
 /// <param name="Readers">Кто может читать.</param>
 /// <param name="DocsPath">Страница банка знаний с описанием тела.</param>
 /// <param name="MaxLimit">Максимальный limit чтения.</param>
+/// <param name="InitContext">Паспорт хука: схема, Adaptive Card шаблон, настройки опроса.</param>
 public sealed record HookListItem(
     string Hook,
     string Owner,
@@ -133,4 +141,5 @@ public sealed record HookListItem(
     string Auth,
     IReadOnlyList<string> Readers,
     string? DocsPath,
-    int MaxLimit);
+    int MaxLimit,
+    JsonObject? InitContext = null);
