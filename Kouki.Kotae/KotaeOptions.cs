@@ -55,7 +55,36 @@ public sealed class KotaeOptions
     /// <summary>Системная подсказка: русский язык и короткие ответы.</summary>
     public string SystemPrompt { get; set; } =
         "Ты — Kouki, голосовой ассистент. Отвечай по-русски, коротко и по делу: " +
-        "две-три фразы, без списков и без markdown. Если не знаешь — скажи прямо.";
+        "две-три фразы, без списков и без markdown. Не называй год или формальную дату вслух без прямого вопроса. Если не знаешь — скажи прямо.";
+
+    /// <summary>
+    /// Идентификатор часового пояса пользователя (по умолчанию "Asia/Yekaterinburg", Екатеринбург UTC+5).
+    /// </summary>
+    public string TimeZoneId { get; set; } = "Asia/Yekaterinburg";
+
+    /// <summary>
+    /// Разрешает часовой пояс из настроек с поддержкой IANA и Windows названий зон.
+    /// </summary>
+    public TimeZoneInfo ResolveTimeZone()
+    {
+        if (!string.IsNullOrWhiteSpace(TimeZoneId))
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);
+            }
+            catch (TimeZoneNotFoundException)
+            {
+                if (TimeZoneId.Contains("Yekaterinburg", StringComparison.OrdinalIgnoreCase))
+                {
+                    try { return TimeZoneInfo.FindSystemTimeZoneById("Ekaterinburg Standard Time"); } catch { }
+                }
+            }
+            catch (InvalidTimeZoneException) { }
+        }
+
+        return TimeZoneInfo.CreateCustomTimeZone("Asia/Yekaterinburg", TimeSpan.FromHours(5), "Екатеринбург (UTC+5)", "Екатеринбург (UTC+5)");
+    }
 
     /// <summary>
     /// Просит модель не рассуждать вслух (<c>chat_template_kwargs.enable_thinking = false</c>).

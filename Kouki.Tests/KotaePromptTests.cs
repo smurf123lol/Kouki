@@ -21,6 +21,16 @@ public sealed class KotaePromptTests
     }
 
     [Fact]
+    public void Options_resolves_yekaterinburg_timezone_by_default()
+    {
+        var options = new KotaeOptions();
+        var zone = options.ResolveTimeZone();
+
+        Assert.NotNull(zone);
+        Assert.Equal(TimeSpan.FromHours(5), zone.BaseUtcOffset);
+    }
+
+    [Fact]
     public void Clean_takes_markdown_and_line_breaks_out()
     {
         var answer = "**Ответ:** `3–4` минуты.\n\nПодробнее: [ссылка](https://example.com/page) — по вкусу.";

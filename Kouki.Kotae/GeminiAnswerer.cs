@@ -134,7 +134,7 @@ public sealed class GeminiAnswerer : IAnswerer
         {
             ["system_instruction"] = new JsonObject
             {
-                ["parts"] = new JsonArray(new JsonObject { ["text"] = KotaePrompt.BuildSystem(options.SystemPrompt, DateTimeOffset.Now, TimeZoneInfo.Local) }),
+                ["parts"] = new JsonArray(new JsonObject { ["text"] = KotaePrompt.BuildSystem(options.SystemPrompt, DateTimeOffset.Now, options.ResolveTimeZone()) }),
             },
             ["contents"] = contents,
             ["generationConfig"] = new JsonObject

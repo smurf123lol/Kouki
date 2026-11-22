@@ -152,7 +152,7 @@ public sealed class OpenAiChatAnswerer : IAnswerer
 
         var messages = new JsonArray
         {
-            new JsonObject { ["role"] = "system", ["content"] = KotaePrompt.BuildSystem(options.SystemPrompt, DateTimeOffset.Now, TimeZoneInfo.Local) },
+            new JsonObject { ["role"] = "system", ["content"] = KotaePrompt.BuildSystem(options.SystemPrompt, DateTimeOffset.Now, options.ResolveTimeZone()) },
         };
 
         var history = KotaePrompt.CleanHistory(context);
