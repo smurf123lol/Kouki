@@ -9,7 +9,7 @@
 #   tools/review.sh -t T87 -b origin/master -m 3000
 #
 # Параметры:
-#   -t, --task ID      id задачи из notes-updated/Задачи Kouki.md (например T85)
+#   -t, --task ID      id задачи из kouki-knowledge/docs/process/roadmap.md (например T85)
 #   -b, --base REF     с чем сравнивать (по умолчанию master)
 #   -H, --head REF     что сравнивать (по умолчанию HEAD)
 #   -m, --max-lines N  сколько строк дифа вложить (по умолчанию 4000)
@@ -73,7 +73,7 @@ fi
 find_workspace() {
     local dir="$1"
     while [ "$dir" != "/" ] && [ -n "$dir" ]; do
-        if [ -d "$dir/notes-updated" ]; then
+        if [ -d "$dir/kouki-knowledge" ]; then
             printf '%s\n' "$dir"
             return 0
         fi
@@ -174,7 +174,7 @@ if [ "$DIFF_LINES" -gt "$MAX_LINES" ]; then
 fi
 
 if [ -z "$NOTES" ]; then
-    NOTES="$WORKSPACE/notes-updated/Задачи Kouki.md"
+    NOTES="$WORKSPACE/kouki-knowledge/docs/process/roadmap.md"
 fi
 TASK_LINE="_(задача не указана)_"
 if [ -n "$TASK" ]; then
@@ -292,8 +292,8 @@ fi
    `Skip` и `catch { }` без лога.
 4. **Ошибки и тексты.** Наружу не уходит `ex.Message`; у отказа есть код и человеческое
    сообщение; логи содержат контекст, но не секреты.
-5. **Доки и заметки.** Менялись контракты — обновлены `notes-updated` (архитектура,
-   датафлоу) и `Задачи Kouki.md`.
+5. **Доки и заметки.** Менялись контракты — обновлены `kouki-knowledge` (архитектура,
+   датафлоу) и `docs/process/closed-tasks.md`.
 6. **Секреты и мусор.** Нет токенов/паролей в диффе, нет `bin/obj`, `*.sqlite`,
    `station-audio`, временных файлов; нет «заодно» вне задачи.
 7. **Доказательства.** На каждый пункт «сделано» — команда и вывод/цифра.

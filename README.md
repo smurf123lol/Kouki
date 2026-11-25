@@ -12,14 +12,12 @@
 | --- | --- |
 | `Kouki.Mugura` | Ядро: `[Command]`, `CommandRegistry`, `ICommandFactory`, `ICommandValidator<T>`, `ICommandDispatcher`, `IRouter` / `StaticRouter` / `DelegatingRouter`. |
 | `Shimi` (сборка `Kouki.Shimi`) | Абстракции среды выполнения: `IFileSystem`, `ITextFileSystem`, `IJsonFileSystem`, `ITerminal`, `IStateStore`, `ITelemetryLogger`, `ISpeechTranscriber`, `IExecutionContext`, `IContextRegistry`. |
-| Модуль `un` (внешний репозиторий `modules/kouki-module-un`) | Слух: `ISpeechTranscriber`/`SherpaSpeechTranscriber` (sherpa-onnx, Whisper, офлайн) и синтез; эндпоинты `/api/transcribe`, `/api/speech`. В ядре слуха нет (T149); сборка модуля — с пакетом sherpa (флаг указан в README модуля), без пакета — заглушки 503. |
+| Модуль `un` (`modules/kouki-module-un`) | Слух, голос, приём фраз и ответы: `/api/transcribe`, `/api/speech`, `/api/voice`, `/api/intake`, `/api/classify`, `ask` (RAG/SearXNG), `TaskIntakeService`, `TagParser`. |
 | `Kouki.Yasabi` | Понимание: правила интентов (`RuleIntentClassifier`), журнал low-confidence (`IClassificationJournal`), маршрут «фраза → команда» (`IIntentRouter`). |
 | `Kouki.Adapters.Console` | Консольные адаптеры (`ConsoleFileSystem`, `ConsoleTerminal`) и DI-расширение `AddConsoleAdapters()`. |
 | `Kouki.Kagedama` | Композиция хостов: `KoukiHosting` (`AddKoukiCore`/`InitializeKouki`), `KoukiPaths`, `Transport` (ApiMapping/Responses), `ConsoleContextBuilder`. Предметки не содержит, на модули не ссылается. |
-| `Kouki.Tasks` | Модуль задач: приём фразы (`TaskIntakeService`, `IntakeOptions`, `IntakeRequestPolicy`), команды задач (`add_task`, `list_tasks`, …), заголовки и теги; `AddTasks()`. |
-| `Kouki.Reminders` | Модуль напоминаний: команды напоминаний и разбор времени (`ReminderTime`, `ReminderTimeZones`); `AddReminders()`. |
-| `Kouki.Questions` | Модуль вопросов: команда `ask`, голосовой приём (`VoiceIntakeService`), разбор и хранение аудио; `AddQuestions()`. |
-| `Kouki.Journal` | Модуль журнала: команды чтения журналов (`list_actions`, `list_classifications`, выгрузка датасета, телеметрия); `AddJournal()`. |
+| `Kouki.Kuroishi` (`modules/kouki-module-kuroishi`) | Доменное хранилище (CRUD): задачи, напоминания, вопросы, `TaskFactory` (`ITaskFactory`), Vikunja. |
+| `Kouki.Ah` (`modules/kouki-module-ah`) | Журналы, аудит и телеметрия: `/api/actions`, `/api/classifications`, `/api/telemetry/frames`, wake-телеметрия и `/telemetry/review`. |
 | `Kouki.Dashboard` | Модуль дашборда: статика веб-панели (`wwwroot`) и её раздача (`DashboardStaticFiles`). |
 | `Kouki.Kagedama.Contracts` | Интерфейсы слоя данных без зависимостей: `ITaskStore`, `IActionLog`, `IClassificationJournal` и их записи. |
 | `Kouki.Kagedama.Data` | SQLite-хранилище: `SqliteTaskStore`, `SqliteClassificationJournal`, `SqliteActionLog`, `SqliteStateStore`, `DatabaseInitializer`. |
@@ -159,7 +157,7 @@ dotnet Kouki.Kagedama.Mcp/bin/Debug/net10.0/Kouki.Kagedama.Mcp.dll --database=С
 боевой конфиг, а не заготовка.
 
 Правила приёма фразы (`text` пустой/слишком длинный, неизвестный `source`) у API и MCP общие:
-`Kouki.Tasks/IntakeRequestPolicy.cs`. При отказе API отвечает `400` с машиночитаемым
+`modules/kouki-module-un/src/Kouki.Un/IntakeRequestPolicy.cs`. При отказе API отвечает `400` с машиночитаемым
 `code` (`missing-text`, `text-too-long`, `unknown-source`, `unknown-intent`), MCP —
 `isError: true` с тем же текстом.
 

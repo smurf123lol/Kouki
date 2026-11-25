@@ -3,7 +3,7 @@
 Адресовано человеку и агенту: здесь только то, что нельзя узнать из кода за минуту и что
 ломается чаще всего при генерации изменений. Архитектура — в банке знаний
 (`../kouki-knowledge/docs/core/architecture.md`), состояние работ — в реестре задач
-(`notes-updated\Задачи Kouki.md`).
+(доска Vikunja и `../kouki-knowledge/docs/process/roadmap.md`).
 
 ## Что это за проект
 
@@ -28,7 +28,7 @@ Kouki.Kotae           — ответчик на вопросы (Gemini/OpenAI/di
 Kouki.Kagedama.Api / .Mcp / .Bot — хосты (composition root: `AddKoukiCore` + загрузка модулей)
 ```
 
-> Модули предметки (`tasks`, `reminders`, `questions`, `journal`, `dashboard`, `obsidian`, `telemetry`, `un`) — **вне этого
+> Модули предметки (`kuroishi`, `ah`, `un`, `dashboard`, `obsidian`) — **вне этого
 > репозитория**: отдельные репозитории в `../modules/kouki-module-<id>`. В графе ядра их нет; связь
 > односторонняя — модуль ссылается на библиотеки ядра, ядро на модуль — никогда.
 > Слух (`/api/transcribe`, `/api/speech`, sherpa-onnx) — модуль `un`, в ядре его нет (T149).
@@ -38,8 +38,7 @@ Kouki.Kagedama.Api / .Mcp / .Bot — хосты (composition root: `AddKoukiCore
 `Shimi`; `Kagedama.Transport` — на `Contracts` и `Yasabi`; ядро (`Shimi`, `Mugura`,
 `Adapters.Console`, `PluginHost`) не знает про предметку. Модуль (`modules/kouki-module-<id>`)
 ссылается только на ядро: `Shimi`, `Mugura`, `Kouki.Kagedama.Contracts`, а при веб-эндпоинтах —
-ещё `PluginHost` (+ `FrameworkReference Microsoft.AspNetCore.App`); `tasks` дополнительно на
-`Yasabi`, модули строят DTO через `Kagedama.Transport`. На другой модуль ссылаться нельзя —
+ещё `PluginHost` (+ `FrameworkReference Microsoft.AspNetCore.App`); `kuroishi` и `un` дополнительно на `Yasabi`, модули строят DTO через `Kagedama.Transport`. На другой модуль ссылаться нельзя —
 обмен только через интерфейсы в `Contracts` (`ITaskIntake`, `ITaskFactory`, `IModuleHostSettings`)
 и DI. Хосты не содержат бизнес-логики — только транспорт, `AddKoukiCore` и загрузку модулей.
 
@@ -76,8 +75,7 @@ Kouki.Kagedama.Api / .Mcp / .Bot — хосты (composition root: `AddKoukiCore
 
 ## Плагин-модули (T139, T142)
 
-**Плагин-хост обязателен.** Ядро не содержит предметки: все восемь модулей (tasks, reminders,
-questions, journal, dashboard, obsidian, telemetry, un) живут отдельными репозиториями в
+**Плагин-хост обязателен.** Ядро не содержит предметки: все пять модулей (`kuroishi`, `ah`, `un`, `dashboard`, `obsidian`) живут отдельными репозиториями в
 `../modules/kouki-module-<id>` и грузятся `Kouki.PluginHost` из stage-каталога или
 `/opt/kouki/modules`. В `Kouki.slnx` и `Kouki.Tests` модулей нет — ядро собирается и тестируется
 **без них** (`dotnet build Kouki.slnx`, `dotnet test Kouki.Tests`).
@@ -119,7 +117,7 @@ questions, journal, dashboard, obsidian, telemetry, un) живут отдель�
   shared-сборки ядра в stage не кладутся (берутся из default ALC). Деплой:
   `bash deploy/deploy-all-modules.sh [--keep-old]` (stage + `deploy-module.sh` для каждого
   модуля, хост перезапускается отдельно). Живой смоук — `Kouki__ModulesPath=<stage>`,
-  `Kouki__EnabledModules=tasks,reminders,questions,journal,dashboard,obsidian,telemetry,un`.
+  `Kouki__EnabledModules=kuroishi,ah,un,dashboard,obsidian`.
   Слух работоспособен только если stage собран с `--with-sherpa` (иначе модуль `un` отдаёт 503-заглушки).
 - Правки модуля — в репозитории модуля, коммит там же; `Kouki.slnx`, `Kouki.Tests` и ядро
   не трогаются. Сквозные тесты ядро+модули — в `../kouki-integration-tests`.
@@ -175,7 +173,7 @@ questions, journal, dashboard, obsidian, telemetry, un) живут отдель�
 | HTTP-эндпоинт модуля (задачи/напоминания/вопросы/журнал) | в репо модуля: `src/Kouki.<Id>/Web/<Id>WebEndpoints.cs` (`MapEndpoints` из `IKoukiWebModule`); хост оставляет `/api/health`, `/api/command`, `/api/context`, `/api/classifiers`, `/api/firmware*` |
 | слух: `/api/transcribe`, `/api/speech` (T149) | только в репо модуля `un`: `../modules/kouki-module-un/src/Kouki.Un/Web/SpeechWebEndpoints.cs`; сборка с `-p:KoukiEnableSherpa=true` (или `bash tools/stage-modules.sh --with-sherpa`), без пакета — 503-заглушки; запрос/ответ — типы модуля, доступность — `Shimi/ServiceAbstractions/ISpeechAvailability.cs` |
 | новый эндпоинт ядра | `Kouki.Kagedama.Api/Api/ApiEndpoints.cs` + DTO рядом с эндпоинтом в `Kouki.Kagedama.Api/Api/` (T150: `Requests.cs`, `FirmwareContracts.cs`); бизнес-логику — в модуль |
-| wake-телеметрия и аудит сэмплов (T145, T147) | только в репо модуля telemetry: `../modules/kouki-module-telemetry/src/Kouki.Telemetry/Web/WakeTelemetryWebEndpoints.cs` (`/api/v1/telemetry/*`, страница `/telemetry/review`); DTO и интерфейс `IWakeTelemetryStore` — тоже в модуле (`src/Kouki.Telemetry/WakeTelemetryContracts.cs`), в ядре wake-типов нет — старые таблицы `wake_*` в `kouki.sqlite` не читаются и не пишутся, их удаляют вручную |
+| wake-телеметрия и аудит сэмплов (T145, T147) | только в репо модуля `ah`: `../modules/kouki-module-ah/src/Kouki.Ah/Web/WakeTelemetryWebEndpoints.cs` (`/api/v1/telemetry/*`, страница `/telemetry/review`); DTO и интерфейс `IWakeTelemetryStore` — тоже в модуле (`src/Kouki.Ah/WakeTelemetryContracts.cs`), в ядре wake-типов нет — старые таблицы `wake_*` в `kouki.sqlite` не читаются и не пишутся, их удаляют вручную |
 | статика дашборда | `../modules/kouki-module-dashboard/src/Kouki.Dashboard/wwwroot` |
 | новый хук (дверь чтения) | в репо модуля: дескриптор в `<Id>Module.Hooks` (`IHookModule`), провайдер `IHookProvider` в `ConfigureServices`, `capabilities.hooks.provide` в `module.json`, страница `docs/hooks/<hook>.md` в банке — правила `../kouki-knowledge/docs/hooks/README.md`; хостовые хуки — `Kouki.Kagedama.Api/Api/HostHooks.cs` |
 | новый MCP-инструмент | в репо модуля: дескриптор в `<Id>Module.McpTools`, обёртка-команда с `[CommandSurface(CommandSurfaces.Mcp)]`; встроенные ядра — `kouki_context`, `hooks_list`, `hook_read` в `Kouki.Kagedama.Mcp/KoukiMcpTools.cs` (`kouki_telemetry` — в модуле телеметрии) |
@@ -212,7 +210,7 @@ questions, journal, dashboard, obsidian, telemetry, un) живут отдель�
 
 1. `../kouki-knowledge/docs/notes/architecture/Архитектурная заметка.md` и
    `../kouki-knowledge/docs/notes/architecture/датафлоу и типизация.md` — как устроено сейчас;
-2. `notes-updated\Задачи Kouki.md` — статус задачи (✅/🟡/⛔) и дата;
+2. Доска Vikunja и `../kouki-knowledge/docs/process/closed-tasks.md` — статус и доказательства задачи;
 3. `README.md` — разделы, которые читает новый человек;
 4. `../kouki-knowledge/docs/core/architecture.md` и `dataflow.md` — если менялись контракты
    (в банке, см. п. 5).

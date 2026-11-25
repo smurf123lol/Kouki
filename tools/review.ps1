@@ -8,7 +8,7 @@
 ревьюер не читал весь репозиторий и не «додумывал» контекст.
 
 Пакет содержит:
-  - задачу из notes-updated\Задачи Kouki.md (если указан -Task);
+  - задачу из kouki-knowledge\docs\process\roadmap.md (если указан -Task);
   - базу сравнения и список коммитов;
   - статистику и полный диф (с лимитом строк);
   - чек-лист инвариантов из AGENTS.md;
@@ -25,7 +25,7 @@ param(
     # Каталог репозитория (по умолчанию — корень, где лежит tools\).
     [string]$Repo = '',
 
-    # Id задачи из notes-updated\Задачи Kouki.md, например T85.
+    # Id задачи из kouki-knowledge\docs\process\roadmap.md, например T85.
     [string]$Task = '',
 
     # С чем сравнивать: master, origin/master или конкретный коммит.
@@ -37,7 +37,7 @@ param(
     # Сколько строк дифа вкладывать в пакет (хвост обрезается с пометкой).
     [int]$MaxDiffLines = 4000,
 
-    # Файл задач; по умолчанию ищется вверх от репозитория (notes-updated\Задачи Kouki.md).
+    # Файл задач; по умолчанию ищется вверх от репозитория (kouki-knowledge\docs\process\roadmap.md).
     [string]$Notes = '',
 
     # Куда положить пакет; по умолчанию <workspace>\_scratch\review\<дата>-<задача>.md.
@@ -68,7 +68,7 @@ function Get-WorkspaceRoot {
     param([string]$From)
     $dir = (Resolve-Path -LiteralPath $From).Path
     while ($dir) {
-        if (Test-Path -LiteralPath (Join-Path $dir 'notes-updated')) {
+        if (Test-Path -LiteralPath (Join-Path $dir 'kouki-knowledge')) {
             return $dir
         }
         $parent = Split-Path -Parent $dir
@@ -117,7 +117,7 @@ function Get-TaskSection {
     param([string]$Id)
     if ([string]::IsNullOrWhiteSpace($Id)) { return '' }
     $notes = if ([string]::IsNullOrWhiteSpace($Notes)) {
-        Join-Path (Get-WorkspaceRoot -From $Repo) 'notes-updated\Задачи Kouki.md'
+        Join-Path (Get-WorkspaceRoot -From $Repo) 'kouki-knowledge\docs\process\roadmap.md'
     } else {
         $Notes
     }
@@ -277,8 +277,8 @@ $diffBlock
    ``Skip`` и ``catch { }`` без лога.
 4. **Ошибки и тексты.** Наружу не уходит ``ex.Message``; у отказа есть код и человеческое
    сообщение; логи содержат контекст, но не секреты.
-5. **Доки и заметки.** Менялись контракты — обновлены ``notes-updated`` (архитектура,
-   датафлоу) и ``Задачи Kouki.md``.
+5. **Доки и заметки.** Менялись контракты — обновлены ``kouki-knowledge`` (архитектура,
+   датафлоу) и ``docs/process/closed-tasks.md``.
 6. **Секреты и мусор.** Нет токенов/паролей в диффе, нет ``bin/obj``, ``*.sqlite``,
    ``station-audio``, временных файлов; нет «заодно» вне задачи.
 7. **Доказательства.** На каждый пункт «сделано» — команда и вывод/цифра.

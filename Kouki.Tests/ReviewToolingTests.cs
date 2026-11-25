@@ -18,9 +18,9 @@ public sealed class ReviewToolingTests
         public TempWorkspace()
         {
             Root = Path.Combine(Path.GetTempPath(), "kouki-review-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(Path.Combine(Root, "notes-updated"));
+            Directory.CreateDirectory(Path.Combine(Root, "kouki-knowledge", "docs", "process"));
             File.WriteAllText(
-                Path.Combine(Root, "notes-updated", "Задачи Kouki.md"),
+                Path.Combine(Root, "kouki-knowledge", "docs", "process", "roadmap.md"),
                 "| T1 | тестовая задача | открыта |\n",
                 new UTF8Encoding(false));
             Repo = Path.Combine(Root, "Kouki");

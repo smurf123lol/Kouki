@@ -39,10 +39,8 @@ public class SharedAssemblyPolicyTests
     }
 
     [Theory]
-    [InlineData("Kouki.Tasks")]
-    [InlineData("Kouki.Reminders")]
-    [InlineData("Kouki.Questions")]
-    [InlineData("Kouki.Journal")]
+    [InlineData("Kouki.Kuroishi")]
+    [InlineData("Kouki.Ah")]
     [InlineData("Kouki.Dashboard")]
     [InlineData("Kouki.Module.Obsidian")]
     // T149: слух уехал в модуль `un` — его сборка не общая, у неё свой контекст загрузки.

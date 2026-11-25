@@ -6,7 +6,7 @@
 #
 # Использование:
 #   bash tools/filemap.sh                       # в stdout
-#   bash tools/filemap.sh > ../notes-updated/Процесс/Карта файлов.md
+#   bash tools/filemap.sh > ../kouki-knowledge/docs/process/filemap.md
 #
 # Коды возврата: 0 — успех, 1 — ошибка, 2 — неверные аргументы.
 set -euo pipefail

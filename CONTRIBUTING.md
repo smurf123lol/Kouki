@@ -55,10 +55,9 @@ dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll
 | `Kouki.Kagedama.Contracts` | интерфейсы данных, статусы, приоритеты, источники, исходы |
 | `Kouki.Kagedama.Data` | SQLite: сессия, единица работы, четыре хранилища, схема |
 | `Kouki.Kagedama` | композиция хостов: `KoukiHosting`, пути, транспорт; предметки нет |
-| `Kouki.Tasks` | модуль задач: приём фразы, команды задач, заголовки и теги |
-| `Kouki.Reminders` | модуль напоминаний: команды и разбор времени |
-| `Kouki.Questions` | модуль вопросов: `ask`, голосовой приём, аудио |
-| `Kouki.Journal` | модуль журнала: команды чтения журналов и разметка |
+| `Kouki.Kuroishi` | модуль хранения (`modules/kouki-module-kuroishi`): задачи, напоминания, вопросы, `TaskFactory` |
+| `Kouki.Ah` | модуль наблюдаемости (`modules/kouki-module-ah`): журналы, разметка, кадры и wake-телеметрия |
+| `Kouki.Un` | входной канал (`modules/kouki-module-un`): речь, приём фраз, классификация, ответы `ask` |
 | `Kouki.Dashboard` | модуль дашборда: статика веб-панели |
 | `Kouki.Kagedama.Api` | HTTP-хост; дашборд подключается модулем `Kouki.Dashboard` |
 | `Kouki.Kagedama.Mcp` | MCP-сервер по stdio для агентов |
@@ -69,13 +68,12 @@ dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll
 
 Команда живёт в проекте-потребителе, а не в `Kouki.Mugura`: ядро — это библиотека, которую
 можно взять в приложение, где нет ни задач, ни SQLite. В этом репозитории потребители —
-модули предметки (`Kouki.Tasks`, `Kouki.Reminders`, `Kouki.Questions`, `Kouki.Journal`);
+модули предметки (`Kouki.Kuroishi`, `Kouki.Ah`, `Kouki.Un`, `Kouki.Module.Obsidian`);
 `Kouki.Kagedama` — только композиция хостов, своих команд у неё нет. В отдельном продукте
 это будет ваш собственный проект со ссылкой на `Kouki.Mugura` (и, если нужен разбор фразы,
 на `Kouki.Yasabi`). Менять ради новой команды `Kouki.Mugura` не нужно.
 
-1. Команда (DTO) + обработчик рядом, в модуле предметки — `Kouki.Tasks/Commands/`,
-   `Kouki.Reminders/Commands/`, `Kouki.Questions/Commands/` или `Kouki.Journal/Commands/`.
+1. Команда (DTO) + обработчик рядом, в модуле предметки — `modules/kouki-module-kuroishi/src/Kouki.Kuroishi/Commands/`, `modules/kouki-module-ah/src/Kouki.Ah/Commands/` или `modules/kouki-module-un/src/Kouki.Un/Commands/`.
    Новая предметная область — новый модуль (сборка + `Add<Module>()` в общий DI) либо
    отдельный проект-потребитель:
 
@@ -108,7 +106,7 @@ public sealed class CountTasksHandler(ITaskStore store) : ICommandHandler<CountT
 - [ ] Запись в БД — через хранилища и `IUnitOfWork`, если таблиц больше одной.
 - [ ] Обновлены `README.md` и банк знаний (`../kouki-knowledge`); после правок —
       `bash ../kouki-knowledge/tools/build-bank.sh`.
-- [ ] В заметках воркспейса отмечен статус задачи (`notes-updated\Задачи Kouki.md`).
+- [ ] В заметках воркспейса отмечен статус задачи (доска Vikunja и `../kouki-knowledge/docs/process/closed-tasks.md`).
 - [ ] В индекс не попали `bin/`, `obj/`, `models/`, `*.sqlite`, аудио.
 
 ## Логи и отладка

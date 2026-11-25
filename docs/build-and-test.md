@@ -51,8 +51,8 @@ dotnet test Kouki.Tests/Kouki.Tests.csproj --artifacts-path ../_scratch/test-art
 
 ```bash
 # тесты модуля (из его репозитория)
-cd ../modules/kouki-module-tasks
-dotnet test kouki-module-tasks.slnx --artifacts-path ../../_scratch/art-tasks -m:1 -nodeReuse:false
+cd ../modules/kouki-module-kuroishi
+dotnet test kouki-module-kuroishi.slnx --artifacts-path ../../_scratch/art-kuroishi -m:1 -nodeReuse:false
 
 # сквозные тесты ядро+модули (поднимают хост API/MCP с реальными модулями)
 cd ../kouki-integration-tests
