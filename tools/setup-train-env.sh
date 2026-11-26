@@ -21,7 +21,7 @@ if [ "$(basename -- "$WORKSPACE")" = "wt" ] &&
     WORKSPACE="$(dirname -- "$(dirname -- "$WORKSPACE")")"
 fi
 
-VENV_DIR="$WORKSPACE/_scratch/venv-train"
+VENV_DIR="$WORKSPACE/_tools/venv-train"
 UV_BIN="${UV_BIN:-uv}"
 
 usage() {
@@ -60,8 +60,8 @@ while [ "$#" -gt 0 ]; do
 done
 
 if ! command -v "$UV_BIN" >/dev/null 2>&1; then
-    if [ -x "$WORKSPACE/_scratch/uv/uv" ]; then
-        UV_BIN="$WORKSPACE/_scratch/uv/uv"
+    if [ -x "$WORKSPACE/_tools/uv/uv" ]; then
+        UV_BIN="$WORKSPACE/_tools/uv/uv"
     elif [ -x "$HOME/.local/bin/uv" ]; then
         UV_BIN="$HOME/.local/bin/uv"
     elif [ -x "$HOME/.cargo/bin/uv" ]; then

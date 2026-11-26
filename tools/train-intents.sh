@@ -26,7 +26,7 @@ if [ "$(basename -- "$WORKSPACE")" = "wt" ] &&
     WORKSPACE="$(dirname -- "$(dirname -- "$WORKSPACE")")"
 fi
 
-VENV_DIR="$WORKSPACE/_scratch/venv-train"
+VENV_DIR="$WORKSPACE/_tools/venv-train"
 DATASET_FILE="$REPO_ROOT/datasets/intents/dataset.jsonl"
 CLASSES_FILE="$REPO_ROOT/datasets/intents/classes.json"
 OUTPUT_DIR="$REPO_ROOT/models/intent"

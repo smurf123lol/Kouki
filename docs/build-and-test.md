@@ -14,9 +14,9 @@ dotnet build   Kouki.slnx --no-restore -m:1 -nodeReuse:false     # 0 ошибо�
   это многонодовый MSBuild, которому запрещены named pipes. Всегда `-m:1 -nodeReuse:false`.
 - **Тесты ядра:** на Linux/сервере и в CI — обычный `dotnet test`, `[Theory]` разрешены и исполняются
   (на 18.11.2026 после T149 — **475 тестов**; ядро без модулей, wake-телеметрии и слуха). Сквозные тесты ядро+модули —
-  отдельный репозиторий `../kouki-integration-tests` (**252**), тесты модулей — в их репозиториях
-  (`modules/kouki-module-*/tests`, всего 219: tasks 35, reminders 14, questions 8, journal 1,
-  dashboard 20, obsidian 37, telemetry 61, un 43 (46 со сборкой sherpa)). В песочнице Windows `dotnet test` недоступен
+  отдельный репозиторий `../kouki-integration-tests` (**253**), тесты модулей — в их репозиториях
+  (`modules/kouki-module-*/tests`: kuroishi 34, ah 68, un 121 (с sherpa), dashboard 27, obsidian 38).
+  В песочнице Windows `dotnet test` недоступен
   (testhost падает на `OpenProcess`), там вспомогательный раннер `_scratch\testrun`, запуск
   `dotnet _scratch\testrun\bin\Debug\net10.0\Kouki.Tests.Runner.dll`. Он исполняет только
   `[Fact]`, поэтому тест, который должен идти и на Windows, пиши `[Fact]` с циклом внутри.
@@ -28,8 +28,8 @@ dotnet build   Kouki.slnx --no-restore -m:1 -nodeReuse:false     # 0 ошибо�
   Модуль `un` без пакета собирается на 503-заглушках; рабочий слух — `dotnet test/build`
   в `modules/kouki-module-un` с `-p:KoukiEnableSherpa=true` (и на restore, и на build).
   Stage с рабочим слухом — `bash tools/stage-modules.sh --with-sherpa` (или `KOUKI_SHERPA=1`).
-- **Модели** (`models\asr`, `models\tts`) не коммитятся, качаются
-  `scripts\fetch-asr-model.ps1` и `scripts\fetch-tts-model.ps1`.
+- **Модели** (`models\asr`, `models\tts`) не коммитятся, качаются скриптами модуля `un`:
+  `modules\kouki-module-un\scripts\fetch-asr-model.ps1` и `fetch-tts-model.ps1`.
 
 
 ### Артефакты и сервер

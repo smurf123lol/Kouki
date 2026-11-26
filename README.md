@@ -6,26 +6,36 @@
 > **Правила работы:** контракты и границы изменений — [AGENTS.md](AGENTS.md),
 > рабочий цикл и definition of done — [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Модули
+## Состав ядра
 
 | Проект | Что делает |
 | --- | --- |
-| `Kouki.Mugura` | Ядро: `[Command]`, `CommandRegistry`, `ICommandFactory`, `ICommandValidator<T>`, `ICommandDispatcher`, `IRouter` / `StaticRouter` / `DelegatingRouter`. |
+| `Kouki.Mugura` | Командное ядро: `[Command]`, `CommandRegistry`, `ICommandFactory`, `ICommandValidator<T>`, `ICommandDispatcher`, `IRouter` / `StaticRouter` / `DelegatingRouter`. |
 | `Shimi` (сборка `Kouki.Shimi`) | Абстракции среды выполнения: `IFileSystem`, `ITextFileSystem`, `IJsonFileSystem`, `ITerminal`, `IStateStore`, `ITelemetryLogger`, `ISpeechTranscriber`, `IExecutionContext`, `IContextRegistry`. |
-| Модуль `un` (`modules/kouki-module-un`) | Слух, голос, приём фраз и ответы: `/api/transcribe`, `/api/speech`, `/api/voice`, `/api/intake`, `/api/classify`, `ask` (RAG/SearXNG), `TaskIntakeService`, `TagParser`. |
-| `Kouki.Yasabi` | Понимание: правила интентов (`RuleIntentClassifier`), журнал low-confidence (`IClassificationJournal`), маршрут «фраза → команда» (`IIntentRouter`). |
+| `Kouki.Yasabi` | Понимание фраз: правила интентов (`RuleIntentClassifier`), классификация и маршрут «фраза → команда» (`IIntentRouter`). |
 | `Kouki.Adapters.Console` | Консольные адаптеры (`ConsoleFileSystem`, `ConsoleTerminal`) и DI-расширение `AddConsoleAdapters()`. |
+| `Kouki.PluginHost` | Загрузчик плагин-модулей (`AssemblyLoadContext`), реестр хуков (`HookRegistry`) и жизненный цикл (`IModuleLifecycle`). |
 | `Kouki.Kagedama` | Композиция хостов: `KoukiHosting` (`AddKoukiCore`/`InitializeKouki`), `KoukiPaths`, `Transport` (ApiMapping/Responses), `ConsoleContextBuilder`. Предметки не содержит, на модули не ссылается. |
-| `Kouki.Kuroishi` (`modules/kouki-module-kuroishi`) | Доменное хранилище (CRUD): задачи, напоминания, вопросы, `TaskFactory` (`ITaskFactory`), Vikunja. |
-| `Kouki.Ah` (`modules/kouki-module-ah`) | Журналы, аудит и телеметрия: `/api/actions`, `/api/classifications`, `/api/telemetry/frames`, wake-телеметрия и `/telemetry/review`. |
-| `Kouki.Dashboard` | Модуль дашборда: статика веб-панели (`wwwroot`) и её раздача (`DashboardStaticFiles`). |
-| `Kouki.Kagedama.Contracts` | Интерфейсы слоя данных без зависимостей: `ITaskStore`, `IActionLog`, `IClassificationJournal` и их записи. |
+| `Kouki.Kagedama.Contracts` | Контракты данных и модулей без зависимостей: `ITaskStore`, `IActionLog`, `IClassificationJournal`, `IKoukiModule`, `IHookProvider`. |
 | `Kouki.Kagedama.Data` | SQLite-хранилище: `SqliteTaskStore`, `SqliteClassificationJournal`, `SqliteActionLog`, `SqliteStateStore`, `DatabaseInitializer`. |
-| `Kouki.Kagedama.Api` | HTTP-хост: приём задач, задачи, журнал, bearer-токен. |
-| `Kouki.Kagedama.Mcp` | MCP-сервер stdio: 11 инструментов `kouki_*` для агента DeepSeek Harness. |
+| `Kouki.Kagedama.Api` | HTTP-хост: `/api/health`, `/api/hooks*`, `/api/command`, bearer-токен и хостинг модульных эндпоинтов. |
+| `Kouki.Kagedama.Mcp` | MCP-сервер stdio: встроенные инструменты (`kouki_context`, `hooks_list`, `hook_read`) + инструменты загруженных модулей. |
 | `Kouki.Kagedama.Bot` | Telegram-бот: длинный опрос Bot API, отправка фраз в приём, ответ в чат. |
-| `dsh-kouki/` | Плагин DeepSeek Harness (JS, без внешних зависимостей): MCP-клиент и те же инструменты. |
-| `Kouki.Tests` | xUnit-тесты ядра, роутера, адаптеров, «Ясаби», сервера и бота. |
+| `dsh-kouki/` | Плагин DeepSeek Harness (JS, без внешних зависимостей): MCP-клиент. |
+| `Kouki.Tests` | xUnit-тесты ядра, роутера, адаптеров, «Ясаби», PluginHost, API/MCP и бота. |
+
+## Внешние модули
+
+Предметные модули живут **отдельными репозиториями** в `../modules/` (в `Kouki.slnx` не входят,
+собираются `tools/stage-modules.sh` и загружаются `Kouki.PluginHost` из `modules-stage` / `/opt/kouki/modules`):
+
+| Модуль | Репозиторий | Что делает |
+| --- | --- | --- |
+| `kuroishi` | `kouki-module-kuroishi` | Доменное хранилище (CRUD): задачи, напоминания, вопросы, `TaskFactory` (`ITaskFactory`), Vikunja. |
+| `ah` | `kouki-module-ah` | Журналы, аудит и телеметрия: `/api/actions`, `/api/classifications`, `/api/telemetry/frames`, wake-телеметрия и `/telemetry/review`. |
+| `un` | `kouki-module-un` | Слух, голос, приём фраз и ответы: `/api/transcribe`, `/api/speech`, `/api/voice`, `/api/intake`, `/api/classify`, `ask` (RAG/SearXNG), `TaskIntakeService`, `TagParser`. |
+| `dashboard` | `kouki-module-dashboard` | Веб-панель (`wwwroot`), Adaptive Cards презентер `/api/dashboard/*` и экспорт бордов для Homarr. |
+| `obsidian` | `kouki-module-obsidian` | Источник правды по заметкам (FTS5/RRF), дифф-история и двусторонняя синхронизация `/api/obsidian/*`. |
 
 ## Быстрый старт
 
@@ -72,17 +82,12 @@ curl -X POST http://localhost:5000/api/intake \
      -d '{"text":"запиши задачу купить хлеб","source":"telegram"}'
 ```
 
-Эндпоинты: `GET /api/health` (публичный), `POST /api/intake`, `GET /api/tasks`,
-`GET|PATCH /api/tasks/{id}`, `GET /api/classifications?taskId={guid}` (фильтр по задаче;
-ответ — голый массив, поля `taskId`/`hasAudio`, `audioPath` не отдаётся),
-`GET /api/audio/{id:guid}` (200 `audio/wav`, `Cache-Control: private, max-age=3600`;
-404 `{"error":"Записи нет."}`; путь берётся только из журнала и обязан лежать внутри
-`AudioDirectory`), `POST /api/classifications/{id}/label`,
-`GET /api/actions?taskId=&limit=`, `GET /api/context`, `GET /api/classifiers`,
-`POST /api/classify` (сравнение роутеров). Предметные эндпоинты (`/api/tasks*`, `/api/reminders*`,
-`/api/questions*`, `/api/intake`, журнал, статика дашборда) и `/api/hooks` отдают модули;
-приём WAV (`POST /api/voice`) — модуль `questions`, распознавание/синтез
-(`POST /api/transcribe`, `POST /api/speech`) — модуль `un` (см. раздел «Слух и голос»).
+Эндпоинты ядра: `GET /api/health` (публичный), `GET /api/context`, `GET /api/hooks`,
+`GET /api/hooks/{name}`, `POST /api/command`.
+Предметные эндпоинты (`/api/tasks*`, `/api/reminders*`, `/api/questions*`, `/api/actions`,
+`/api/classifications*`, `/api/telemetry*`, `/api/intake`, `/api/classify`, `/api/voice`,
+`/api/transcribe`, `/api/speech`, `/api/obsidian/*`, `/api/dashboard/*`) отдают внешние модули
+(`kuroishi`, `ah`, `un`, `obsidian`, `dashboard`).
 Авторизация — `Authorization: Bearer <Kouki:Token>`; пустой токен **закрывает** API
 (открытый доступ только через `Kouki:AllowAnonymous`).
 
@@ -141,9 +146,8 @@ dotnet run -- --bot-token=123:ABC --server-url=http://127.0.0.1:5199
 ## MCP и плагин `dsh-kouki` (M3)
 
 `Kouki.Kagedama.Mcp` — MCP-сервер поверх stdio (`initialize`, `tools/list`, `tools/call`):
-семь инструментов `kouki_add_task`, `kouki_list_tasks`, `kouki_complete_task`,
-`kouki_unresolved_classifications`, `kouki_label_classification`, `kouki_task_history`,
-`kouki_context`.
+3 встроенных инструмента ядра (`kouki_context`, `hooks_list`, `hook_read`) плюс инструменты
+загруженных модулей (`kuroishi`, `ah`, `un`, `obsidian`).
 Логи пишутся в stderr, в stdout — только JSON-RPC.
 
 ```bash
@@ -176,8 +180,7 @@ dsh plugin --profile kouki add E:\путь\к\Kouki\dsh-kouki
 
 Голосовая станция на ESP32-S3 живёт отдельным репозиторием — `kouki-station`
 (рядом с этим): прошивка ESP-IDF, запись WAV по кнопке, отправка на
-`POST /api/voice` (эндпоинт модуля `questions` — приём WAV в разбор). На сервере для
-неё есть всё: приём WAV, распознавание sherpa-onnx (модуль `un`), интент, команды, журнал.
+`POST /api/voice` (модуль `un` — приём WAV, распознавание sherpa-onnx, интент, команды).
 Сквозная проверка голоса без платы — стенд `modules/kouki-module-un/tools/Kouki.SpeechLab`
 (`roundtrip` синтезирует фразу и прогоняет её через тот же распознаватель).
 
@@ -205,72 +208,28 @@ var clock2 = context.GetRequiredService<IClock>("в логе");  // падает
 Интерфейсы слоя данных вынесены в `Kouki.Kagedama.Contracts`, поэтому `Kouki.Yasabi` больше
 не тянет SQLite, а `Kouki.Kagedama.Data` зависит от контрактов и Shimi. Хранилище подключается
 одной строкой — `services.AddKagedamaData(path)` — и регистрирует задачи, оба журнала и состояние.
-## Дашборд (M5)
+## Дашборд — модуль `dashboard`
 
-`Kouki.Dashboard/wwwroot` — дашборд без сборки и без npm: `index.html`, `styles.css`,
-`app.js`, SVG-иконка и `telemetry/`; раздачу и заголовок `Cache-Control: no-cache` задаёт
-`Kouki.Dashboard/DashboardStaticFiles.cs` (`Provider`/`Use`), в выход хоста статика
-приезжает транзитивно из модуля. Внешний вид намеренно не «админка»: тёплая
-бумажно-чернильная палитра, вертикальный корешок с названием, плитки-таблички со
-счётчиками и журнальная вёрстка списка (волосяные линейки, статус в отступе).
+Веб-панель (без сборки и npm: `wwwroot/` + Adaptive Cards презентер `/api/dashboard/widgets*`
+и экспорт для Homarr `/api/dashboard/homarr/board`) живёт в отдельном репозитории
+`modules/kouki-module-dashboard`. Токен закрывает `/api/*` (кроме `/api/health`), статика открыта.
+Подробности — в `modules/kouki-module-dashboard/README.md` и `../kouki-knowledge/docs/modules/dashboard.md`.
 
-Как запустить:
+## Слух и голос — модуль `un` (T149 + T168)
 
-```bash
-# токен берётся из конфигурации Kouki:Token (или Kouki__Token), по умолчанию пустой = без токена
-dotnet Kouki.Kagedama.Api/bin/Debug/net10.0/Kouki.Kagedama.Api.dll --urls http://127.0.0.1:5199
-# открыть http://127.0.0.1:5199/ и вставить токен в поле «bearer-токен»
-```
-
-Что есть на экране: счётчики задач/разбора/действий, доска Kanban из пяти колонок
-(Inbox, В работе, Ожидание, Готово и свёрнутая «Отменено»): карточки перетаскиваются между
-колонками (`POST /api/tasks/{id}/move`) на ширине от 768 px, на телефоне колонки
-переключаются вкладками, в карточке — подзадачи чек-листом с созданием на месте и два
-действия удаления («с подзадачами» и «оставив подзадачи»);
-карточка задачи с таймлайном действий (кто, когда, сколько миллисекунд), разбор уверенности
-с разметкой прямо из браузера, ручной приём фразы как «будто из источника», журнал действий
-и вкладка «Проверка»: одна фраза через все классификаторы (таблица «интент / уверенность /
-порог / модель») плюс загрузка WAV — файл распознаётся через `POST /api/transcribe` и сразу
-уходит в сравнение. Это и есть «прогон через разные роутеры»: новый классификатор появляется
-в списке сам, как только его зарегистрировали в `AddYasabi`.
-
-Токен закрывает `/api/*` (кроме `/api/health`), страница и статика открыты — иначе браузер
-не смог бы загрузить сам дашборд. Токен хранится в `localStorage`.
-
-Тесты статики: `Kouki.Tests/DashboardAssetsTests.cs` — проверяют наличие файлов, дизайн-токены
-в CSS и то, что `app.js` не обращается к несуществующим `id`.
-
-## Слух и голос — модуль `un` (T149)
-
-Распознавание (`sherpa-onnx` + Whisper, офлайн) и синтез речи вынесены из ядра в отдельный
-репозиторий `modules/kouki-module-un` (модуль `un`): в ядре нет ни проекта слуха,
-ни пакета sherpa-onnx, ни эндпоинтов `/api/transcribe` и `/api/speech`.
-Приём WAV «фраза → интент → команда» остался эндпоинтом модуля `questions` (`POST /api/voice`).
-
-Эндпоинты модуля `un` (включается `Kouki__EnabledModules=…,un`):
-
-- `POST /api/transcribe` — WAV целиком (PCM 16 бит, моно, 16 кГц) → `{transcript, confidence, durationSec}`;
-  400 пустое тело, 413 больше лимита `MaxVoiceBytes`/`MaxVoiceSeconds`, 415 не WAV/не тот формат,
-  422 речь не распознана, 503 слух не подключён.
-- `POST /api/speech` `{text, voice?}` → WAV PCM16 моно 16 кГц (`audio/wav`);
-  400 нет/пустой `text` или неизвестный голос, 503 синтез не подключён.
-
-Модель распознавания грузится лениво при первой фразе: на старте `UnLifecycle` только проверяет
-каталоги (`SpeechModelCheck`) и пишет лог, а `lifecycle: running` в health означает
-«службы зарегистрированы», а не «модель в памяти». Без пакета sherpa (stage без
-`--with-sherpa`) оба эндпоинта отвечают 503-заглушкой — это штатный режим, а не ошибка старта.
+Распознавание (`sherpa-onnx` + Whisper, офлайн), синтез речи и приём голосовых/текстовых фраз
+живут в отдельном репозитории `modules/kouki-module-un`: в ядре нет ни проекта слуха, ни пакета
+`sherpa-onnx`, ни эндпоинтов `/api/transcribe`, `/api/speech`, `/api/voice`, `/api/intake`, `/api/classify`.
 
 ```bash
-bash tools/stage-modules.sh --with-sherpa   # stage 8 модулей с пакетом sherpa и нативками
+bash tools/stage-modules.sh --with-sherpa   # stage 5 модулей с пакетом sherpa и нативками
 bash deploy/deploy-all-modules.sh --keep-old
-# Kouki__EnabledModules=tasks,reminders,questions,journal,dashboard,obsidian,telemetry,un
+# Kouki__EnabledModules=kuroishi,ah,un,dashboard,obsidian
 ```
 
-Модели качаются скриптами `scripts/fetch-asr-model.ps1` и `scripts/fetch-tts-model.ps1` в
-`models/asr` и `models/tts`; каталоги и голос задаются `Kouki__Speech__*` (legacy — `Kouki__Speech*`).
-Ручной стенд «синтез → распознавание → сравнение» — `modules/kouki-module-un/tools/Kouki.SpeechLab`
-(`roundtrip`, `say`, `hear`, `dump`). Подробности — документация модуля `un` в банке знаний
-(`kouki-knowledge`, `docs/modules/un.md`).
+Модели качаются скриптами модуля `un` (`modules/kouki-module-un/scripts/fetch-asr-model.ps1` и
+`fetch-tts-model.ps1`) в `models/asr` и `models/tts`. Ручной стенд — `modules/kouki-module-un/tools/Kouki.SpeechLab`.
+Подробности — в `modules/kouki-module-un/README.md` и `../kouki-knowledge/docs/modules/un.md`.
 
 ## Сборка и тесты
 
